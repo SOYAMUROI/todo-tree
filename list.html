@@ -210,19 +210,21 @@ body.cal-full .cweek.full .ev span{-webkit-line-clamp:3}
 /* 週: tasks without a time in a strip on top, timed ones on an hourly grid */
 .calgrid.weekmode{overflow:hidden}
 .calpane.weekmode .calwd{padding-left:var(--gut)}
-.calpane{--gut:46px;--hour:48px}
-body.cal-full .calpane{--gut:34px;--hour:44px}
+.calpane{--gut:46px}
+body.cal-full .calpane{--gut:34px}
 .wk-top{flex:none;display:flex;max-height:34%;overflow:auto;border-bottom:2px solid var(--line)}
 .wk-gut{flex:none;width:var(--gut);font-size:10.5px;color:var(--muted);text-align:right;padding:32px 6px 0 0}
-.wk-top .cweek{flex:1;min-height:calc(32px + var(--lane) * 1.5);border-bottom:0}
+body .calpane .wk-top .cweek{flex:1;min-height:calc(32px + var(--lane) * 1.5);border-bottom:0}
 .wk-top .cwfg{position:relative;top:0;padding:28px 0 4px}
-.wk-time{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
-.wk-grid{display:grid;grid-template-columns:var(--gut) repeat(7,minmax(0,1fr));height:calc(var(--hour) * 24)}
-.wk-h{height:var(--hour);font-size:10.5px;color:var(--muted);text-align:right;padding-right:6px;line-height:1;transform:translateY(-5px)}
+/* the whole day fits the pane's height (it scrolls only when the pane is very short) */
+.wk-time{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-top:6px}
+.wk-grid{display:grid;grid-template-columns:var(--gut) repeat(7,minmax(0,1fr));height:100%;min-height:384px}
+.wk-grid>div:first-child{display:grid;grid-template-rows:repeat(24,1fr)}
+.wk-h{min-height:0;font-size:10.5px;color:var(--muted);text-align:right;padding-right:6px;line-height:1;transform:translateY(-5px)}
 .wk-h:first-child{visibility:hidden}
 .tcol{position:relative;border-left:1px solid var(--line);cursor:pointer;
   background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(color-mix(in srgb,var(--line) 45%,transparent) 1px,transparent 1px);
-  background-size:100% var(--hour),100% var(--hour);background-position:0 0,0 calc(var(--hour) / 2)}
+  background-size:100% calc(100% / 24),100% calc(100% / 24);background-position:0 0,0 calc(100% / 48)}
 .tcol.today{background-color:color-mix(in srgb,var(--warn) 4%,transparent)}
 .tev{--ec:var(--accent);position:absolute;z-index:1;overflow:hidden;padding:2px 4px;border-radius:5px;border:1px solid var(--bg);
   background:var(--ec);color:#fff;font-size:11.5px;line-height:1.3;cursor:pointer}
@@ -237,7 +239,12 @@ body.cal-full .calpane{--gut:34px;--hour:44px}
 .tnow::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
 body.cal-full .tev{font-size:10px;padding:1px 2px}
 .ev.moving{opacity:.35}
-.calfilter{display:flex;gap:8px;overflow-x:auto;padding:8px 14px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.calfilter{flex:1;min-width:0;display:flex;gap:6px;overflow-x:auto;padding:0 4px;scrollbar-width:none}
+.calfilter .cf{padding:4px 10px;font-size:12.5px}
+/* phones: the filters take a second line under the date */
+body.cal-full .calhead{flex-wrap:wrap;row-gap:8px}
+body.cal-full .calfilter{order:10;flex-basis:100%;padding:0}
+body.cal-full #calHelp{display:none}
 .calfilter::-webkit-scrollbar{display:none}
 .cf{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:5px 12px;font-size:13px;white-space:nowrap;color:var(--muted)}
 .cf i{width:10px;height:10px;border-radius:50%;background:var(--ec);opacity:.35}
@@ -257,7 +264,7 @@ body.cal-full .chd .hol{display:none}
 
 /* ---------- toast ---------- */
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;
-  padding:10px 10px 10px 18px;border-radius:12px;background:#2b2f33;color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);white-space:nowrap}
+  padding:10px 10px 10px 18px;border-radius:12px;background:#2b2f33;color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100vw - 32px)}
 .toast button{border:0;background:none;color:#7fe0d3;font-weight:700;padding:6px 8px}
 
 /* ---------- sheets, drawer, composer ---------- */
@@ -338,11 +345,9 @@ textarea.in{resize:none;overflow:hidden;line-height:1.45}
 <main id="main"></main>
 <div class="col2" id="col2"><nav class="tabs" id="tabs2"></nav><div class="colmain" id="main2"></div></div>
 <section class="calpane" id="calPane" aria-label="予定">
-  <div class="calhead"><button class="nav" id="calPrev" aria-label="前の月">‹</button><h2 id="calTitle"></h2><button class="nav" id="calNext" aria-label="次の月">›</button><button class="b" id="calToday">今日</button><div class="calview" id="calView"><button data-v="month">月</button><button data-v="week">週</button></div><button class="x" id="calClose" aria-label="閉じる">×</button></div>
-  <div class="calfilter" id="calFilter"></div>
+  <div class="calhead"><button class="nav" id="calPrev" aria-label="前の月">‹</button><h2 id="calTitle"></h2><button class="nav" id="calNext" aria-label="次の月">›</button><button class="b" id="calToday">今日</button><div class="calfilter" id="calFilter"></div><button class="nav" id="calHelp" aria-label="使い方" title="使い方">?</button><div class="calview" id="calView"><button data-v="month">月</button><button data-v="week">週</button></div><button class="x" id="calClose" aria-label="閉じる">×</button></div>
   <div class="calwd"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span><span class="sun">日</span></div>
   <div class="calgrid" id="calGrid"></div>
-  <div class="callegend"><span>日付を押して追加・なぞると期間で追加</span><span>タスクをドラッグで移動</span><span>週：時間をなぞって追加・下端をドラッグで長さを変更</span></div>
 </section>
 <div class="treepane" id="treePane"><iframe id="treeFrame" title="TODO Tree"></iframe></div>
 <div class="divider" id="divider" title="ドラッグで幅を変更"></div>
@@ -1163,7 +1168,6 @@ function renderCal() {
   const scroller = el('div', 'wk-time'), grid = el('div', 'wk-grid'), hours = el('div');
   for (let h = 0; h < 24; h++) hours.append(el('div', 'wk-h', `${h}:00`));
   grid.append(hours);
-  const H = calHour();
   for (const key of days) {
     const col = el('div', 'tcol' + (key === today ? ' today' : '')); col.dataset.day = key;
     // side by side where times overlap
@@ -1180,8 +1184,8 @@ function renderCal() {
     for (const e of evs) {
       const v = el('div', 'tev' + (e.it && (e.it.done || e.it.trash) ? ' done' : ''));
       v.style.setProperty('--ec', e.color);
-      v.style.top = toMin(e.st) / 60 * H + 'px';
-      v.style.height = Math.max(18, (toMin(e.et) - toMin(e.st)) / 60 * H - 2) + 'px';
+      v.style.top = toMin(e.st) / 14.4 + '%';
+      v.style.height = `max(14px, calc(${(toMin(e.et) - toMin(e.st)) / 14.4}% - 2px))`;
       v.style.left = `calc(${e.col / e.ncol * 100}% + 1px)`; v.style.width = `calc(${100 / e.ncol}% - 2px)`;
       if (e.it && e.it.prio === 'high') v.append(el('b', 'bang', '! '));
       v.append(document.createTextNode(e.text), el('small', '', `${e.st}-${e.et}`));
@@ -1189,19 +1193,17 @@ function renderCal() {
       if (e.it) { v.dataset.id = e.it.id; v.append(el('div', 'tres')); }
       col.append(v);
     }
-    if (key === today) { const n = new Date(), now = el('div', 'tnow'); now.style.top = (n.getHours() * 60 + n.getMinutes()) / 60 * H + 'px'; col.append(now); }
+    if (key === today) { const n = new Date(), now = el('div', 'tnow'); now.style.top = (n.getHours() * 60 + n.getMinutes()) / 14.4 + '%'; col.append(now); }
     grid.append(col);
   }
   scroller.append(grid);
-  // keep the scroll across redraws; the first time, start at 8:00
-  const prev = $('calGrid').querySelector('.wk-time');
-  const y0 = prev ? prev.scrollTop : 8 * H;
+  // keep the scroll across redraws (it only scrolls when the pane is very short)
+  const prev = $('calGrid').querySelector('.wk-time'), y0 = prev ? prev.scrollTop : 0;
   $('calGrid').replaceChildren(top, scroller);
   scroller.scrollTop = y0;
 }
 // a task shows on the hourly grid when it has a time and falls on one day
 const isTimed = e => !!e.st && e.s === e.e;
-const calHour = () => document.body.classList.contains('cal-full') ? 44 : 48;
 function dayList(key) {
   openSheet(dateText(key) + (holidayOf(key) ? ' ' + holidayOf(key) : ''), box => {
     for (const e of calEvs.filter(e => e.s <= key && e.e >= key)) {
@@ -1289,16 +1291,16 @@ function timePointer(e) {
   const col0 = e.target.closest('.tcol'); if (!col0) return;
   const tev = e.target.closest('.tev'), it = tev && findItem(tev.dataset.id);
   if (tev && !it) return;
-  const H = calHour(), pid = e.pointerId, sx = e.clientX, sy = e.clientY, mouse = e.pointerType === 'mouse';
+  const pid = e.pointerId, sx = e.clientX, sy = e.clientY, mouse = e.pointerType === 'mouse';
   const resize = !!e.target.closest('.tres');
-  const minAt = (col, y) => Math.max(0, Math.min(1440, (y - col.getBoundingClientRect().top) / H * 60));
+  const minAt = (col, y) => { const b = col.getBoundingClientRect(); return Math.max(0, Math.min(1440, (y - b.top) / b.height * 1440)); };
   const colAt = x => [...$('calGrid').querySelectorAll('.tcol')].find(c => { const b = c.getBoundingClientRect(); return x >= b.left && x < b.right; });
   const from = Math.min(1410, Math.floor(minAt(col0, sy) / 30) * 30);
   let ghost = null;
   const paint = () => {
     const t = calTime, c = $('calGrid').querySelector(`.tcol[data-day="${t.day}"]`); if (!c) return;
     ghost = ghost || el('div', 'tsel'); c.append(ghost);
-    ghost.style.top = t.a / 60 * H + 'px'; ghost.style.height = (t.b - t.a) / 60 * H + 'px';
+    ghost.style.top = t.a / 14.4 + '%'; ghost.style.height = (t.b - t.a) / 14.4 + '%';
     ghost.textContent = `${fromMin(t.a)}-${fromMin(t.b)}`;
   };
   const begin = () => {
@@ -1356,6 +1358,7 @@ function calStep(n) {
   renderCal();
 }
 $('calPrev').onclick = () => calStep(-1);
+$('calHelp').onclick = () => toast('日付を押して追加・なぞると期間で追加／タスクはドラッグで移動／週：時間をなぞって追加、下端のドラッグで長さを変更');
 $('calNext').onclick = () => calStep(1);
 $('calToday').onclick = () => { const d = new Date(); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); calWeek = mondayOf(localDay()); renderCal(); };
 $('calView').onclick = e => {
