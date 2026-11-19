@@ -379,22 +379,11 @@ let S, query = '';
 
 /* ---------- data ---------- */
 // lists = the tabs, each with its own sections (TODAY, 明日やること, …); items point at a list and a section
+// first run on a device: one empty list (signing in then brings the account's own lists)
 function seed() {
   const sec = name => ({ id: uid(), name });
-  const priv = { id: uid(), name: 'プライベート', sections: [sec('TODAY'), sec('明日やること'), sec('いつか')] };
   const task = { id: uid(), name: 'タスク', sections: [sec('TODAY'), sec('明日やること')] };
-  const prio = { id: uid(), name: '優先度A（重要度高）', sections: [sec('TODAY')] };
-  const items = [];
-  const add = (l, s, text, color = '') => items.push({ id: uid(), list: l.id, sec: l.sections[s].id, text, done: false, doneAt: 0, trash: false, color, memo: '', order: items.length });
-  add(task, 0, '契約書作成');
-  add(task, 0, '銀行入金', 'pink');
-  add(task, 0, '開発見積もり再送', 'pink');
-  add(task, 0, '名刺作成', 'pink');
-  add(task, 0, '和通連絡');
-  add(task, 0, '機能追加（hugからの取り込み/事業所ごとの設定、連絡帳）23:00-24:00');
-  add(task, 0, '旅行計画');
-  add(task, 1, '21に連絡');
-  return normalize({ lists: [priv, task, prio], items, cur: task.id });
+  return normalize({ lists: [task], items: [], cur: task.id });
 }
 // st/et: start and end times, HH:MM in 30-minute steps (et may be 24:00); a start without a valid end lasts an hour
 const TIME = /^([01]\d|2[0-3]):[03]0$/;
@@ -413,7 +402,7 @@ function dateRange(date, end) {
 }
 function normalize(s) {
   const lists = (s.lists || []).filter(l => l && l.id != null).map(l => ({
-    id: String(l.id), name: String(l.name ?? ''),
+    id: String(l.id), name: String(l.name ?? ''), ...(l.sid ? { sid: String(l.sid) } : {}),
     sections: (l.sections || []).filter(x => x && x.id != null).map(x => ({ id: String(x.id), name: String(x.name ?? '') }))
   }));
   if (!lists.length) lists.push({ id: uid(), name: 'タスク', sections: [] });
@@ -485,7 +474,7 @@ function render() {
 function renderTabs(box, cur, pick) {
   const tabs = S.lists.map(l => {
     const b = el('button', 'tab' + (l.id === cur ? ' on' : ''));
-    b.append(el('span', 'tn', l.name || '（無題）'), el('span', 'tc', openCount(l.id)));
+    b.append(el('span', 'tn', (l.sid ? '👥 ' : '') + (l.name || '（無題）')), el('span', 'tc', openCount(l.id)));
     // tap switches; tapping the open tab again edits it
     b.onclick = () => l.id === cur ? editList(l.id) : pick(l.id);
     return b;
@@ -734,8 +723,11 @@ function editList(id, focusSec) {
     const addS = el('button', 'b', '＋ セクションを追加'); addS.style.marginTop = '10px'; addS.style.width = '100%';
     addS.onclick = () => { const x = { id: uid(), name: '' }; l.sections.push(x); focusSec = x.id; touched(); paint(); };
     box.append(addS);
-    const acts = el('div', 'acts'), del = el('button', 'b warn', 'このリストを削除');
+    box.append(el('hr', 'hr'), el('label', '', '共有'));
+    const shareBox = el('div'); box.append(shareBox); paintShare(shareBox, l);
+    const acts = el('div', 'acts'), del = el('button', 'b warn', l.sid && !ownsShared(l) ? 'このリストから抜ける' : 'このリストを削除');
     del.onclick = () => {
+      if (l.sid) return dropShared(l);
       if (S.lists.length === 1) return toast('リストは1つ以上必要です');
       const k = S.items.filter(i => i.list === l.id).length;
       if (!confirm(`リスト「${l.name}」${k ? `と${k}件のタスク` : ''}を削除します。よろしいですか？`)) return;
@@ -1389,16 +1381,20 @@ $('fab').onclick = () => openComposer();
 // Same account as TODO Tree, stored next to its board at users/<uid>/boards/list
 const CLIENT = uid();
 const sync = { ref: null, ready: false, writing: false, queued: false, lastSent: null, pending: null, pendingBase: null, timer: 0, state: 'off', text: 'この端末のみ' };
-const contentOf = s => JSON.stringify({
-  lists: s.lists.map(({ id, name, sections }) => ({ id, name, sections: sections.map(({ id, name }) => ({ id, name })) })),
-  items: s.items.map(({ id, list, sec, text, done, doneAt, trash, color, memo, order, prio, doing, date, end, st, et }) => ({ id, list, sec, text, done, doneAt, trash, color, memo, order, prio, doing, date, end, st, et }))
-});
+const listOut = ({ id, name, sections }) => ({ id, name, sections: sections.map(({ id, name }) => ({ id, name })) });
+const itemOut = ({ id, list, sec, text, done, doneAt, trash, color, memo, order, prio, doing, date, end, st, et }) => ({ id, list, sec, text, done, doneAt, trash, color, memo, order, prio, doing, date, end, st, et });
+// the account's own lists; shared ones are kept in their shared docs instead
+const contentOf = s => {
+  const sh = new Set(s.lists.filter(l => l.sid).map(l => l.id));
+  return JSON.stringify({ lists: s.lists.filter(l => !l.sid).map(listOut), items: s.items.filter(i => !sh.has(i.list)).map(itemOut) });
+};
 function setSync(state, text) { sync.state = state; sync.text = text; paintSync(); }
 function paintSync() {
   document.querySelectorAll('[data-role=sync]').forEach(p => { p.dataset.s = sync.state; p.textContent = sync.text; });
   $('setDot').hidden = sync.state !== 'err';
 }
 function queueCloud() {
+  queueShared();
   if (!sync.ready || contentOf(S) === sync.lastSent) return;
   clearTimeout(sync.timer);
   setSync('busy', '保存中…');
@@ -1449,12 +1445,189 @@ function applyRemote() {
   const r = sync.pending; sync.pending = null;
   // edited here while it waited: this device's edit is newer, so it is kept and sent
   if (contentOf(S) !== sync.pendingBase) { sync.lastSent = null; queueCloud(); return; }
-  S.lists = r.lists; S.items = r.items;
+  // shared lists come from their own docs and stay as they are
+  const shL = S.lists.filter(l => l.sid), shIds = new Set(shL.map(l => l.id));
+  S.items = r.items.filter(i => !shIds.has(i.list)).concat(S.items.filter(i => shIds.has(i.list)));
+  S.lists = r.lists.filter(l => !shIds.has(l.id)).concat(shL);
   if (!S.lists.some(l => l.id === S.cur)) S.cur = S.lists[0].id;
   saveLocal(); render();
   setSync('ok', '同期済み');
 }
-setInterval(applyRemote, 1000);
+setInterval(() => { applyRemote(); applySharedPending(); }, 1000);
+
+/* ---------- sharing one list with other people ---------- */
+// A shared list lives in shared/<list id>: its members can read and edit it (and only it). The owner's
+// invite link (list.html?join=<id>.<token>) lets anyone who opens it and signs in add themselves.
+const shared = {}; // id -> { lastSent, timer, writing, queued, pending, meta }
+let joinWanted = null;
+const sharedContent = sid => {
+  const l = S.lists.find(x => x.id === sid);
+  return JSON.stringify({ list: l ? listOut(l) : null, items: S.items.filter(i => i.list === sid).map(itemOut) });
+};
+const sharedRef = sid => fb.api.F.doc(fb.api.db, 'shared', sid);
+const ownsShared = l => !!(fb.user && shared[l.sid] && shared[l.sid].meta && shared[l.sid].meta.owner === fb.user.uid);
+const inviteLink = sid => `${location.origin}${location.pathname}?join=${sid}.${shared[sid].meta.invite}`;
+function queueShared() {
+  if (!fb.user) return;
+  for (const l of S.lists) {
+    const st = l.sid && shared[l.sid];
+    if (!st || st.lastSent == null || sharedContent(l.sid) === st.lastSent) continue;
+    clearTimeout(st.timer); st.timer = setTimeout(() => flushShared(l.sid), 700);
+  }
+}
+async function flushShared(sid) {
+  const st = shared[sid]; if (!st || !fb.user) return;
+  if (st.writing) { st.queued = true; return; }
+  const str = sharedContent(sid); if (str === st.lastSent || !S.lists.some(l => l.id === sid)) return;
+  st.writing = true;
+  try {
+    await fb.api.F.updateDoc(sharedRef(sid), { ...JSON.parse(str), client: CLIENT, savedAt: Date.now() });
+    st.lastSent = str;
+  } catch (e) { setSync('err', '共有リストを保存できませんでした'); }
+  finally { st.writing = false; if (st.queued) { st.queued = false; flushShared(sid); } }
+}
+function onSharedDoc(sid, d) {
+  const st = shared[sid] = shared[sid] || {};
+  st.meta = { owner: d.owner, members: d.members || [], names: d.names || {}, invite: d.invite };
+  const r = normalize({ lists: [{ ...(d.list || {}), id: sid }], items: d.items || [] });
+  const list = { ...r.lists[0], sid }, str = JSON.stringify({ list: listOut(list), items: r.items.map(itemOut) });
+  const mine = S.lists.find(l => l.id === sid);
+  if (mine && mine.sid && st.lastSent != null && sharedContent(sid) !== st.lastSent) return; // this device's newer edit is on its way
+  if (mine && mine.sid && sharedContent(sid) === str) { st.lastSent = str; return; }
+  if (isBusy()) { st.pending = d; return; }
+  st.lastSent = str; st.pending = null;
+  if (mine) S.lists[S.lists.indexOf(mine)] = list; else S.lists.push(list);
+  S.items = S.items.filter(i => i.list !== sid).concat(r.items);
+  if (joinWanted === sid) { S.cur = sid; joinWanted = null; }
+  saveLocal(); render();
+}
+function applySharedPending() {
+  if (isBusy()) return;
+  for (const [sid, st] of Object.entries(shared)) if (st.pending) { const d = st.pending; st.pending = null; onSharedDoc(sid, d); }
+}
+// drop lists that are no longer shared with this account (the owner stopped sharing, or it was left)
+function dropGone(seen) {
+  const gone = new Set(S.lists.filter(l => l.sid && !seen.has(l.sid)).map(l => l.id));
+  if (!gone.size) return;
+  S.lists = S.lists.filter(l => !gone.has(l.id)); S.items = S.items.filter(i => !gone.has(i.list));
+  gone.forEach(id => delete shared[id]);
+  if (!S.lists.length) S.lists.push({ id: uid(), name: 'タスク', sections: [{ id: uid(), name: 'TODAY' }] });
+  if (!S.lists.some(l => l.id === S.cur)) S.cur = S.lists[0].id;
+  saveLocal(); render();
+}
+function watchShared(u) {
+  const { F, db } = fb.api;
+  let first = true;
+  fb.unsubShared = F.onSnapshot(F.query(F.collection(db, 'shared'), F.where('members', 'array-contains', u.uid)), { includeMetadataChanges: true }, snap => {
+    if (snap.metadata.fromCache) return;
+    const seen = new Set();
+    for (const d of snap.docs) { seen.add(d.id); onSharedDoc(d.id, d.data()); }
+    dropGone(seen);
+    if (first) { first = false; tryJoin(); }
+  }, () => setSync('err', '共有リストを読み込めません'));
+}
+async function shareList(l) {
+  const { F } = fb.api, u = fb.user, invite = uid() + uid() + uid();
+  const meta = { owner: u.uid, members: [u.uid], names: { [u.uid]: u.email || '' }, invite };
+  await F.setDoc(sharedRef(l.id), { ...meta, list: listOut(l), items: S.items.filter(i => i.list === l.id).map(itemOut), client: CLIENT, savedAt: Date.now() });
+  l.sid = l.id;
+  shared[l.id] = { meta, lastSent: sharedContent(l.id) };
+  commit(); // the account's own doc lets go of it
+}
+// the owner deletes it for everyone; a member leaves
+async function dropShared(l) {
+  const owner = ownsShared(l), { F } = fb.api, u = fb.user;
+  if (!confirm(owner ? `共有リスト「${l.name}」をメンバー全員から削除します。よろしいですか？` : `共有リスト「${l.name}」から抜けます。よろしいですか？`)) return;
+  try {
+    if (owner) await F.deleteDoc(sharedRef(l.sid));
+    else await F.updateDoc(sharedRef(l.sid), { members: F.arrayRemove(u.uid), ['names.' + u.uid]: F.deleteField() });
+  } catch (e) { return toast('できませんでした。通信状態を確かめてください'); }
+  closeSheet(); dropGone(new Set(S.lists.filter(x => x.sid && x.sid !== l.sid).map(x => x.sid)));
+  toast(owner ? '共有リストを削除しました' : 'リストから抜けました');
+}
+// the owner takes it back as an ordinary list of their own; members lose it
+async function stopSharing(l) {
+  if (!confirm(`「${l.name}」の共有をやめます。メンバーからはこのリストが見えなくなります。よろしいですか？`)) return;
+  const sid = l.sid;
+  delete l.sid; delete shared[sid];
+  commit();
+  try { await fb.api.F.deleteDoc(sharedRef(sid)); } catch (e) { toast('共有をやめられませんでした'); }
+  closeSheet(); toast('共有をやめました');
+}
+function copyText(t) {
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('リンクをコピーしました'),
+    () => { prompt('このリンクをコピーしてください', t); });
+}
+function paintShare(box, l) {
+  const note = t => el('p', 'note', t), acts = (...b) => { const a = el('div', 'acts'); a.append(...b); return a; };
+  if (!fb.api || !fb.user) {
+    const go = el('button', 'b', 'ログインする'); go.onclick = () => { closeSheet(); openSettings(); };
+    return box.replaceChildren(note('リストを共有するにはログインが必要です。'), acts(go));
+  }
+  if (!l.sid) {
+    const b = el('button', 'b pri', '👥 このリストを共有する');
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = '共有しています…';
+      try { await shareList(l); paintShare(box, l); }
+      catch (e) { b.disabled = false; b.textContent = '👥 このリストを共有する'; toast('共有できませんでした。通信状態を確かめてください'); }
+    };
+    return box.replaceChildren(note('このリストだけを他の人と共有できます。招待リンクを送ると、相手はログイン（初めてなら新規登録）してこのリストを見たり編集したりできます。他のリストは見えません。'), acts(b));
+  }
+  const st = shared[l.sid], meta = st && st.meta;
+  if (!meta) return box.replaceChildren(note('共有リストを読み込んでいます…'));
+  const owner = meta.owner === fb.user.uid, out = [];
+  const people = el('div');
+  for (const m of meta.members) {
+    const r = el('div', 'rowx'), who = el('div', 'in', (meta.names[m] || '（名前なし）') + (m === meta.owner ? '（オーナー）' : '') + (m === fb.user.uid ? '・自分' : ''));
+    r.append(who);
+    if (owner && m !== fb.user.uid) {
+      const x = el('button', 'ib warn', '✕'); x.title = 'メンバーから外す';
+      x.onclick = async () => {
+        if (!confirm(`${meta.names[m] || 'この人'} をメンバーから外しますか？`)) return;
+        try { await fb.api.F.updateDoc(sharedRef(l.sid), { members: fb.api.F.arrayRemove(m), ['names.' + m]: fb.api.F.deleteField() }); meta.members = meta.members.filter(x => x !== m); paintShare(box, l); }
+        catch (e) { toast('外せませんでした'); }
+      };
+      r.append(x);
+    }
+    people.append(r);
+  }
+  out.push(note(`メンバー ${meta.members.length}人`), people);
+  if (owner) {
+    const link = el('input', 'in'); link.readOnly = true; link.value = inviteLink(l.sid); link.onclick = () => link.select();
+    const copy = el('button', 'b pri', 'リンクをコピー'); copy.onclick = () => copyText(link.value);
+    const btns = [copy];
+    if (navigator.share) { const send = el('button', 'b', '送る'); send.onclick = () => navigator.share({ title: l.name, text: `TODOリスト「${l.name}」を共有します`, url: link.value }).catch(() => {}); btns.push(send); }
+    const renew = el('button', 'b', '招待リンクを作り直す');
+    renew.onclick = async () => {
+      if (!confirm('今の招待リンクは使えなくなります（参加済みのメンバーはそのままです）。作り直しますか？')) return;
+      const invite = uid() + uid() + uid();
+      try { await fb.api.F.updateDoc(sharedRef(l.sid), { invite }); meta.invite = invite; paintShare(box, l); toast('招待リンクを作り直しました'); }
+      catch (e) { toast('作り直せませんでした'); }
+    };
+    const stop = el('button', 'b warn', '共有をやめる'); stop.onclick = () => stopSharing(l);
+    out.push(el('label', '', '招待リンク（これを送った人がメンバーになれます）'), link, acts(...btns), acts(renew, stop));
+  } else out.push(note(`${meta.names[meta.owner] || 'オーナー'} から共有されたリストです。`));
+  box.replaceChildren(...out);
+}
+// opened from an invite link: join once signed in
+(() => {
+  const j = new URLSearchParams(location.search).get('join');
+  if (!j) return;
+  try { sessionStorage.setItem('todo-join', j); } catch (e) {}
+  history.replaceState(null, '', location.pathname);
+})();
+const pendingJoin = () => { try { return sessionStorage.getItem('todo-join'); } catch (e) { return null; } };
+async function tryJoin() {
+  const j = pendingJoin(); if (!j || !fb.user) return;
+  try { sessionStorage.removeItem('todo-join'); } catch (e) {}
+  const [sid, token] = j.split('.'), u = fb.user, { F } = fb.api;
+  if (S.lists.some(l => l.sid === sid)) return switchList(sid);
+  joinWanted = sid;
+  try {
+    await F.updateDoc(sharedRef(sid), { members: F.arrayUnion(u.uid), ['names.' + u.uid]: u.email || '', joinToken: token + ':' + u.uid });
+    toast('共有リストに参加しました');
+  } catch (e) { joinWanted = null; toast('参加できませんでした。招待リンクが古いか、間違っている可能性があります'); }
+}
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const fb = { api: null, auth: null, unsub: null, user: null };
@@ -1477,10 +1650,15 @@ async function initFirebase(cfg) {
 }
 function onAuth(u) {
   if (fb.unsub) { fb.unsub(); fb.unsub = null; }
+  if (fb.unsubShared) { fb.unsubShared(); fb.unsubShared = null; }
   Object.assign(sync, { ref: null, ready: false, lastSent: null, pending: null });
   fb.user = u;
   document.querySelectorAll('[data-role=acct]').forEach(paintAcct);
-  if (!u) return setSync('off', 'ログインして同期');
+  if (!u) {
+    if (pendingJoin()) { openSettings(); toast('共有されたリストを開くには、ログイン（初めてなら新規登録）してください'); }
+    return setSync('off', 'ログインして同期');
+  }
+  watchShared(u);
   const { F, db } = fb.api, d = F.doc(db, 'users', u.uid, 'boards', 'list');
   sync.ref = {
     set: data => F.setDoc(d, data).catch(e => { throw { code: fbCode(e) }; }),
