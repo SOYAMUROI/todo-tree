@@ -1419,7 +1419,9 @@ function timePointer(e) {
 let barStart = null, barN = 28, barDrag = false;
 // the first day on screen: the Monday a week before this one, so the last few days stay in view
 const barHome = () => addDays(mondayOf(localDay()), -7);
-const SEC_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#0ea5e9', '#84cc16', '#ec4899'];
+const SEC_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#0ea5e9', '#84cc16', '#ec4899', '#14b8a6'];
+// 今対応中 and 今日やること stand out in red; the other sections take the colours above in turn
+const SEC_RED = [[/対応中/, '#ef4444'], [/今日/, '#f43f5e']];
 const barSpan = it => it.date ? { s: it.date, e: it.end || it.date } : null;
 // the part of s..e on screen, as day columns (and whether it runs on past either edge)
 function barClip(s, e) {
@@ -1465,9 +1467,11 @@ function renderBar() {
   for (const l of S.lists) {
     if (S.calHide[l.id]) continue;
     rows.push(groupRow((l.sid ? '👥 ' : '') + (l.name || '（無題）'), listColor(l.id)));
-    l.sections.forEach((x, k) => {
-      // each section has its own bar colour (今対応中, 今日やること, … in turn)
-      const color = SEC_COLORS[k % SEC_COLORS.length];
+    let k = 0;
+    l.sections.forEach(x => {
+      // each section has its own bar colour: red for 今対応中 / 今日やること, the rest in turn
+      const red = SEC_RED.find(([re]) => re.test(x.name || ''));
+      const color = red ? red[1] : SEC_COLORS[k++ % SEC_COLORS.length];
       const its = openIn(x.id), fold = !!S.barFold[x.id];
       const r = el('div', 'bc-row bc-sec'); r.dataset.sec = x.id; r.style.setProperty('--ec', color);
       const n = el('div', 'bc-name'), f = el('button', 'bc-fold' + (fold ? '' : ' open')), add = el('button', 'bc-add', '＋');
