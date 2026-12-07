@@ -244,8 +244,9 @@ body.cal-full .tev{font-size:10px;padding:1px 2px}
 /* phones: the filters take a second line under the date */
 body.cal-full .calhead{flex-wrap:wrap;row-gap:8px}
 body.cal-full .calfilter{order:10;flex-basis:100%;padding:0}
-body.cal-full #calHelp{display:none}
-.calfilter::-webkit-scrollbar{display:none}
+/* PC: a thin scrollbar under the lists, and the mouse wheel scrolls them sideways */
+@media (min-width:900px){.calfilter{scrollbar-width:thin;padding-bottom:4px}.calfilter::-webkit-scrollbar{height:5px}.calfilter::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}}
+@media (max-width:899px){.calfilter::-webkit-scrollbar{display:none}}
 .cf{flex:none;display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:5px 12px;font-size:13px;white-space:nowrap;color:var(--muted)}
 .cf i{width:10px;height:10px;border-radius:50%;background:var(--ec);opacity:.35}
 .cf.on{color:var(--text);border-color:var(--ec);background:color-mix(in srgb,var(--ec) 10%,var(--bg))}
@@ -288,6 +289,7 @@ body.cal-full .chd .hol{display:none}
 .bc-list .bc-name{color:var(--ec);font-size:13.5px;font-weight:700}
 .bc-list .bc-name::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--ec)}
 .bc-sec .bc-name{padding-left:4px;color:var(--accent);font-weight:700}
+.bc-sec .bc-t::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:var(--ec);vertical-align:1px}
 .bc-c{flex:none;color:var(--muted);font-size:12px;font-weight:400}
 .bc-fold,.bc-add{flex:none;display:flex;border:0;background:none;color:var(--muted);padding:2px;line-height:1}
 .bc-fold svg{width:16px;height:16px;transition:transform .15s}
@@ -406,7 +408,7 @@ textarea.in{resize:none;overflow:hidden;line-height:1.45}
 <main id="main"></main>
 <div class="col2" id="col2"><nav class="tabs" id="tabs2"></nav><div class="colmain" id="main2"></div></div>
 <section class="calpane" id="calPane" aria-label="予定">
-  <div class="calhead"><button class="nav" id="calPrev" aria-label="前の月">‹</button><h2 id="calTitle"></h2><button class="nav" id="calNext" aria-label="次の月">›</button><button class="b" id="calToday">今日</button><div class="calfilter" id="calFilter"></div><button class="nav" id="calHelp" aria-label="使い方" title="使い方">?</button><div class="calview" id="calView"><button data-v="month">月</button><button data-v="week">週</button><button data-v="bar">バー</button></div><button class="x" id="calClose" aria-label="閉じる">×</button></div>
+  <div class="calhead"><button class="nav" id="calPrev" aria-label="前の月">‹</button><h2 id="calTitle"></h2><button class="nav" id="calNext" aria-label="次の月">›</button><button class="b" id="calToday">今日</button><div class="calfilter" id="calFilter"></div><div class="calview" id="calView"><button data-v="month">月</button><button data-v="week">週</button><button data-v="bar">バー</button></div><button class="x" id="calClose" aria-label="閉じる">×</button></div>
   <div class="calwd"><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span><span class="sun">日</span></div>
   <div class="calgrid" id="calGrid"></div>
 </section>
@@ -1417,6 +1419,7 @@ function timePointer(e) {
 let barStart = null, barN = 28, barDrag = false;
 // the first day on screen: the Monday a week before this one, so the last few days stay in view
 const barHome = () => addDays(mondayOf(localDay()), -7);
+const SEC_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444', '#0ea5e9', '#84cc16', '#ec4899'];
 const barSpan = it => it.date ? { s: it.date, e: it.end || it.date } : null;
 // the part of s..e on screen, as day columns (and whether it runs on past either edge)
 function barClip(s, e) {
@@ -1461,9 +1464,10 @@ function renderBar() {
   const groupRow = (name, color) => { const r = el('div', 'bc-row bc-list'); r.style.setProperty('--ec', color); r.append(el('div', 'bc-name', name)); return r; };
   for (const l of S.lists) {
     if (S.calHide[l.id]) continue;
-    const color = listColor(l.id);
-    rows.push(groupRow((l.sid ? '👥 ' : '') + (l.name || '（無題）'), color));
-    for (const x of l.sections) {
+    rows.push(groupRow((l.sid ? '👥 ' : '') + (l.name || '（無題）'), listColor(l.id)));
+    l.sections.forEach((x, k) => {
+      // each section has its own bar colour (今対応中, 今日やること, … in turn)
+      const color = SEC_COLORS[k % SEC_COLORS.length];
       const its = openIn(x.id), fold = !!S.barFold[x.id];
       const r = el('div', 'bc-row bc-sec'); r.dataset.sec = x.id; r.style.setProperty('--ec', color);
       const n = el('div', 'bc-name'), f = el('button', 'bc-fold' + (fold ? '' : ' open')), add = el('button', 'bc-add', '＋');
@@ -1477,7 +1481,7 @@ function renderBar() {
       if (sp.length) { const v = el('div', 'bc-sum'); barPlace(v, barClip(sp.map(p => p.s).sort()[0], sp.map(p => p.e).sort().pop())); r.append(v); }
       rows.push(r);
       if (!fold) for (const it of its) rows.push(barRow(it, color));
-    }
+    });
   }
   // TODO Tree's tasks are shown, and changed in TODO Tree
   const tree = S.calHide.tree ? [] : treeTasks().filter(t => t.date);
@@ -1589,9 +1593,12 @@ function calStep(n) {
   renderCal();
 }
 $('calPrev').onclick = () => calStep(-1);
-$('calHelp').onclick = () => toast(S.calView === 'bar'
-  ? 'バー：タスクの行をなぞると期間を入れる／バーをドラッグで移動、両端で開始日・終了日を変更／名前を押すと編集、セクションの＋で追加'
-  : '日付を押して追加・なぞると期間で追加／タスクはドラッグで移動／週：時間をなぞって追加、下端のドラッグで長さを変更');
+// the list filter: a vertical wheel scrolls it sideways when it does not fit
+$('calFilter').addEventListener('wheel', e => {
+  const f = $('calFilter');
+  if (f.scrollWidth <= f.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  e.preventDefault(); f.scrollLeft += e.deltaY;
+}, { passive: false });
 $('calNext').onclick = () => calStep(1);
 $('calToday').onclick = () => { const d = new Date(); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); calWeek = mondayOf(localDay()); barStart = barHome(); renderCal(); };
 $('calView').onclick = e => {
