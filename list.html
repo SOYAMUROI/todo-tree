@@ -324,6 +324,36 @@ body.cal-full .bc-name{padding-left:8px;font-size:12px}
 body.cal-full .bc-task .bc-name{padding-left:14px}
 .col2 .tabs{position:sticky;top:0;z-index:2;background:var(--bg);padding-top:calc(16px + env(safe-area-inset-top))}
 .colmain{padding:0 0 140px 18px;max-width:760px}
+/* ---------- バー in the list: 予定's バー puts a week strip on the right of each task, so a task and its bar share a row ---------- */
+body.listbar{--lbw:392px}
+body.listbar:not(.split) main{max-width:1100px}
+.lbhead{max-width:760px;margin:0 auto;padding:4px 0 0 18px}
+body.listbar:not(.split) .lbhead{max-width:1100px}
+body.split .lbhead{max-width:none;margin:0}
+.lbtop{display:flex;align-items:center;gap:8px;padding:0 18px 6px 0}
+.lbtop h2{margin:0 4px;font-size:16px;white-space:nowrap}
+.lbtop .nav{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:16px;line-height:1}
+.lbtop .b{flex:none;min-width:0;padding:5px 11px;font-size:13px}
+.lbtop .calview{margin-left:auto}
+.lbtop .x{flex:none;border:0;background:none;color:var(--muted);font-size:20px;padding:2px 6px}
+.lbdays{display:flex;justify-content:flex-end;border-bottom:1px solid var(--line)}
+.lbdh,.lbw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:var(--lbw);flex:none}
+.lbdh{border-left:1px solid var(--line)}
+.lbw{--ec:var(--accent);position:relative;align-self:stretch;align-items:center;margin:-10px -18px -10px 0;border-left:1px solid var(--line);cursor:crosshair;touch-action:pan-y}
+.shead .lbw{margin:-10px -18px -12px 0;min-height:40px}
+.lbw>*{grid-row:1}
+.lbw>.d{align-self:stretch;border-left:1px solid color-mix(in srgb,var(--line) 55%,transparent)}
+.lbw>.d:first-child{border-left:0}
+.lbw>.d.off{background:color-mix(in srgb,var(--line) 45%,transparent)}
+.lbw>.d.today{background:color-mix(in srgb,var(--warn) 10%,transparent)}
+.lbw .bc-bar{height:22px}
+.lbw .bc-sum{height:8px}
+.item.checked .lbw .bc-bar{opacity:.45}
+@media (max-width:899px){body.listbar{--lbw:168px}
+  body.listbar .item{gap:10px;padding-right:18px}
+  body.listbar .item .dcol,body.listbar .item .tags{display:none}
+  body.listbar .txt{font-size:15px}
+  .lbw .bc-bar span{display:none}.lbtop h2{font-size:14px}.lbtop{gap:5px}.lbtop .calview button{padding:5px 9px}}
 
 /* ---------- toast ---------- */
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;
@@ -404,6 +434,7 @@ textarea.in{resize:none;overflow:hidden;line-height:1.45}
     <button class="round" id="bSet" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><i class="dot" id="setDot" hidden></i></button>
   </div>
   <nav class="tabs" id="tabs"></nav>
+  <div class="lbhead" id="lbHead" hidden></div>
 </header>
 <main id="main"></main>
 <div class="col2" id="col2"><nav class="tabs" id="tabs2"></nav><div class="colmain" id="main2"></div></div>
@@ -526,7 +557,7 @@ const twoCols = () => document.body.classList.contains('pane-list');
 const shownLists = () => twoCols() && S.cur2 !== S.cur ? [S.cur, S.cur2] : [S.cur];
 function render() {
   if (!S.lists.some(l => l.id === S.cur2)) S.cur2 = (S.lists.find(l => l.id !== S.cur) || S.lists[0]).id;
-  renderTabs(tabsEl, S.cur, switchList); renderMain();
+  renderTabs(tabsEl, S.cur, switchList); renderLbHead(); renderMain();
   if (twoCols()) {
     renderTabs($('tabs2'), S.cur2, id => { S.cur2 = id; saveLocal(); render(); $('col2').scrollTop = 0; });
     renderSections($('main2'), S.lists.find(l => l.id === S.cur2));
@@ -604,7 +635,10 @@ function renderSections(box0, l) {
     const cnt = el('span', 'scount', open.filter(i => !i.done).length); cnt.onclick = toggle;
     h.append(name, cnt, fold);
     const box = el('div', 'items');
-    if (open.length) box.append(...open.map(it => row(it)));
+    // バー in the list: the section's colour, its span on the header row, each task's bar on its own row
+    const lb = lbMode() && box0 === mainEl, color = lb && secColor(l, x);
+    if (lb) h.append(lbSecStrip(x, open, color));
+    if (open.length) box.append(...open.map(it => { const r = row(it); if (lb) r.append(lbStrip(it, color)); return r; }));
     else box.append(el('div', 'empty', 'タスクはありません'));
     s.append(h, box);
     return s;
@@ -1032,7 +1066,7 @@ function autoScroll() {
 }
 const onPress = e => {
   const r = e.target.closest('.item');
-  if (!r || e.target.closest('.circle') || (query && r.closest('#main')) || drag) return;
+  if (!r || e.target.closest('.circle') || e.target.closest('.lbw') || (query && r.closest('#main')) || drag) return;
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const pid = e.pointerId, sx = e.clientX, sy = e.clientY, mouse = e.pointerType === 'mouse';
   let timer = setTimeout(() => { timer = 0; beginDrag(r, sx, sy); }, mouse ? 300 : 400);
@@ -1049,6 +1083,7 @@ const onPress = e => {
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 };
 mainEl.addEventListener('pointerdown', onPress);
+mainEl.addEventListener('pointerdown', e => { if (e.target.closest('.lbw') && !(e.pointerType === 'mouse' && e.button !== 0)) barPointer(e); });
 $('main2').addEventListener('pointerdown', onPress);
 $('main2').addEventListener('contextmenu', e => { if (e.target.closest('.item')) e.preventDefault(); });
 addEventListener('touchmove', e => { if (drag || calSel || calMove || calTime || barDrag) e.preventDefault(); }, { passive: false });
@@ -1068,14 +1103,15 @@ mainEl.addEventListener('touchend', e => {
 // wide enough (a PC): the tree button shows TODO Tree beside the list instead of leaving the page
 const wide = () => innerWidth >= 900;
 function applySplit() {
-  const tree = S.right === 'tree' && wide(), cal = S.right === 'cal' && wide(), lists = S.showCols && wide();
-  const was = twoCols(), calWas = calShown();
+  const lb = lbMode(), tree = S.right === 'tree' && wide(), cal = S.right === 'cal' && wide() && !lb, lists = S.showCols && wide();
+  const was = twoCols(), calWas = calShown(), lbWas = document.body.classList.contains('listbar');
+  document.body.classList.toggle('listbar', lb);
   document.body.classList.toggle('split', tree || cal || lists);
   document.body.classList.toggle('pane-tree', tree);
   document.body.classList.toggle('pane-cal', cal);
   document.body.classList.toggle('pane-list', lists);
   // phones: 予定 covers the whole screen
-  document.body.classList.toggle('cal-full', S.right === 'cal' && !wide());
+  document.body.classList.toggle('cal-full', S.right === 'cal' && !wide() && !lb);
   $('bTree').classList.toggle('on', tree);
   $('bCal').classList.toggle('on', S.right === 'cal');
   $('bCols').classList.toggle('on', lists);
@@ -1087,7 +1123,7 @@ function applySplit() {
     document.body.style.setProperty('--tl', (lists ? 2 * w : w) + 'px');
     if (tree && !$('treeFrame').src) $('treeFrame').src = 'index.html?embed';
   }
-  if (was !== lists || calWas !== calShown()) render();
+  if (was !== lists || calWas !== calShown() || lbWas !== lb) render();
 }
 // each button shows or hides its own pane: the second list, and on the far right TODO Tree or 予定
 $('bTree').addEventListener('click', e => {
@@ -1416,9 +1452,12 @@ function timePointer(e) {
 /* ---------- バー (a bar chart: each task one row, its dates a bar) ---------- */
 // The rows are the lists, their sections and the sections' tasks, in the lists' own order; the bars are the tasks' dates,
 // so changing a bar changes the task, and the task's date shows here, on 予定 and in the list alike.
-let barStart = null, barN = 28, barDrag = false;
-// the first day on screen: the Monday a week before this one, so the last few days stay in view
-const barHome = () => addDays(mondayOf(localDay()), -7);
+let barStart = null, barN = 7, barDrag = false;
+// 2026-12-08: バー is no longer a pane of its own. It shows in the list: one week (Monday to Sunday) beside every task
+const lbMode = () => S.right === 'cal' && S.calView === 'bar';
+// the first day on screen: this week's Monday
+const barHome = () => mondayOf(localDay());
+const barRefresh = () => lbMode() ? renderMain() : renderCal();
 const SEC_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#0ea5e9', '#84cc16', '#ec4899', '#14b8a6'];
 // 今対応中 and 今日やること stand out in red; the other sections take the colours above in turn
 const SEC_RED = [[/対応中/, '#ef4444'], [/今日/, '#f43f5e']];
@@ -1429,9 +1468,9 @@ function barClip(s, e) {
   if (b < 0 || a > barN - 1) return null;
   return { a: Math.max(0, a), b: Math.min(barN - 1, b), l: a < 0, r: b > barN - 1 };
 }
-function barPlace(v, c) {
+function barPlace(v, c, o = 2) {
   v.hidden = !c; if (!c) return;
-  v.style.gridColumn = `${c.a + 2} / ${c.b + 3}`;
+  v.style.gridColumn = `${c.a + o} / ${c.b + o + 1}`;
   v.classList.toggle('cont-l', c.l); v.classList.toggle('cont-r', c.r);
 }
 function renderBar() {
@@ -1439,7 +1478,7 @@ function renderBar() {
   const full = document.body.classList.contains('cal-full'), g = $('calGrid');
   const nw = full ? 104 : 210;
   // as many whole weeks as fit at about 26px a day, at least two
-  barN = Math.max(14, Math.floor(((g.clientWidth || 700) - nw - 2) / 26 / 7) * 7);
+  barN = 7;
   const days = [...Array(barN)].map((_, i) => addDays(barStart, i)), last = days[barN - 1], today = localDay();
   const a = dateOf(barStart), b = dateOf(last);
   $('calTitle').textContent = full ? `${a.getMonth() + 1}/${a.getDate()}〜${b.getMonth() + 1}/${b.getDate()}`
@@ -1503,6 +1542,79 @@ function renderBar() {
   const sx = g.scrollLeft, sy = g.scrollTop;
   g.replaceChildren(box); g.scrollLeft = sx; g.scrollTop = sy;
 }
+// a section's colour: red for 今対応中 / 今日やること, the others in turn
+function secColor(l, x) {
+  const red = SEC_RED.find(([re]) => re.test(x.name || ''));
+  if (red) return red[1];
+  const k = l.sections.filter(y => !SEC_RED.some(([re]) => re.test(y.name || ''))).indexOf(x);
+  return SEC_COLORS[Math.max(0, k) % SEC_COLORS.length];
+}
+function lbDays(w) {
+  const today = localDay();
+  for (let i = 0; i < 7; i++) {
+    const key = addDays(barStart, i), wd = dateOf(key).getDay(), off = !!holidayOf(key) || wd === 0 || wd === 6;
+    const c = el('div', ['d', off && 'off', key === today && 'today'].filter(Boolean).join(' ')); c.style.gridColumn = i + 1; w.append(c);
+  }
+}
+function lbStrip(it, color) {
+  if (!barStart) barStart = barHome();
+  const w = el('div', 'lbw'); w.dataset.id = it.id; w.style.setProperty('--ec', color);
+  w.onclick = e => e.stopPropagation();
+  lbDays(w);
+  const sp = barSpan(it);
+  if (sp) {
+    const v = el('div', 'bc-bar' + (it.doing ? ' doing' : '')), c = barClip(sp.s, sp.e), len = daysBetween(sp.s, sp.e) + 1;
+    v.style.setProperty('--ec', color);
+    if (c && c.b - c.a >= 1 && len > 1) v.append(el('span', '', len + '日'));
+    v.append(el('i', 'bh l'), el('i', 'bh r'));
+    barPlace(v, c, 1); w.append(v);
+  }
+  w.title = sp ? `${dateText(sp.s)}${sp.e !== sp.s ? '〜' + dateText(sp.e) : ''}（ドラッグで変更）` : '日付なし：なぞると期間が入ります';
+  return w;
+}
+function lbSecStrip(x, its, color) {
+  if (!barStart) barStart = barHome();
+  const w = el('div', 'lbw'); w.dataset.sec = x.id; w.style.setProperty('--ec', color); w.title = 'なぞるとこの期間でタスクを追加';
+  lbDays(w);
+  const sp = its.map(barSpan).filter(Boolean);
+  if (sp.length) { const v = el('div', 'bc-sum'); barPlace(v, barClip(sp.map(p => p.s).sort()[0], sp.map(p => p.e).sort().pop()), 1); w.append(v); }
+  return w;
+}
+// the week bar on top of the list: ‹ the week › 今日, the view (月・週 go back to the 予定 pane), and the days
+function renderLbHead() {
+  const h = $('lbHead'), lb = lbMode();
+  h.hidden = !lb; if (!lb) return h.replaceChildren();
+  if (!barStart) barStart = barHome();
+  const a = dateOf(barStart), b = dateOf(addDays(barStart, 6)), today = localDay();
+  const top = el('div', 'lbtop');
+  const prev = el('button', 'nav', '‹'), next = el('button', 'nav', '›'), now = el('button', 'b', '今日');
+  prev.setAttribute('aria-label', '前の週'); next.setAttribute('aria-label', '次の週');
+  const step = n => { barStart = addDays(barStart, 7 * n); render(); };
+  prev.onclick = () => step(-1); next.onclick = () => step(1); now.onclick = () => { barStart = barHome(); render(); };
+  const title = el('h2', '', `${wide() ? a.getFullYear() + '年' : ''}${a.getMonth() + 1}月${a.getDate()}日〜${b.getMonth() !== a.getMonth() ? b.getMonth() + 1 + '月' : ''}${b.getDate()}日`);
+  const view = el('div', 'calview');
+  for (const [v, t] of [['month', '月'], ['week', '週'], ['bar', 'バー']]) {
+    const btn = el('button', v === 'bar' ? 'on' : '', t);
+    btn.onclick = () => {
+      if (v === 'bar') return;
+      if (v === 'week') calWeek = barStart;
+      else calMonth = new Date(a.getFullYear(), a.getMonth(), 1);
+      S.calView = v; saveLocal(); applySplit();
+    };
+    view.append(btn);
+  }
+  const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'バーを閉じる'); x.onclick = () => { S.right = ''; saveLocal(); applySplit(); };
+  top.append(prev, title, next, now, view, x);
+  const days = el('div', 'lbdays'), dh = el('div', 'lbdh');
+  for (let i = 0; i < 7; i++) {
+    const key = addDays(barStart, i), d = dateOf(key), wd = d.getDay(), hol = holidayOf(key);
+    const c = el('div', 'bc-day' + (hol || wd === 0 ? ' sun' : wd === 6 ? ' sat' : '') + (key === today ? ' today' : ''));
+    c.append(el('b', '', d.getDate()), el('small', '', WD[wd])); if (hol) c.title = hol;
+    dh.append(c);
+  }
+  days.append(dh);
+  h.replaceChildren(top, days);
+}
 function barRow(it, color) {
   const r = el('div', 'bc-row bc-task' + (it.done ? ' done' : '')); r.dataset.id = it.id; r.style.setProperty('--ec', color);
   const n = el('div', 'bc-name');
@@ -1526,13 +1638,14 @@ function barRow(it, color) {
 // A finger holds first (as on 予定), so a swipe still scrolls.
 function barPointer(e) {
   if (e.target.closest('.bc-name')) return;
-  const row = e.target.closest('.bc-row[data-id],.bc-row[data-sec]'); if (!row) return;
+  const row = e.target.closest('.bc-row[data-id],.bc-row[data-sec],.lbw'); if (!row) return;
+  const strip = row.classList.contains('lbw'), off = strip ? 1 : 2;
   const it = row.dataset.id ? findItem(row.dataset.id) : null; if (row.dataset.id && !it) return;
   const barEl = it && e.target.closest('.bc-bar'), h = barEl && e.target.closest('.bh');
   const mode = !it ? 'new' : h ? (h.classList.contains('l') ? 'start' : 'end') : barEl ? 'move' : 'set';
   const pid = e.pointerId, sx = e.clientX, sy = e.clientY, mouse = e.pointerType === 'mouse';
   const dayX = x => {
-    const b = row.getBoundingClientRect(), nw = row.firstChild.offsetWidth, w = (b.width - nw) / barN;
+    const b = row.getBoundingClientRect(), nw = strip ? 0 : row.firstChild.offsetWidth, w = (b.width - nw) / barN;
     return addDays(barStart, Math.max(0, Math.min(barN - 1, Math.floor((x - b.left - nw) / w))));
   };
   const from = dayX(sx), sp = it && barSpan(it);
@@ -1540,7 +1653,7 @@ function barPointer(e) {
   const paint = () => {
     const v = barEl || ghost || (ghost = el('div', 'bc-bar ghost'));
     if (!v.parentNode) row.append(v);
-    barPlace(v, barClip(cur.s, cur.e));
+    barPlace(v, barClip(cur.s, cur.e), off);
     v.dataset.r = dateText(cur.s) + (cur.e !== cur.s ? '〜' + dateText(cur.e) + `（${daysBetween(cur.s, cur.e) + 1}日）` : '');
   };
   const begin = () => {
@@ -1573,7 +1686,7 @@ function barPointer(e) {
     stop();
     if (!was) { if (barEl) editItem(it.id); return; }
     if (mode === 'new') return openComposer(c.s, c.e, '', '', row.dataset.sec);
-    if (sp && c.s === sp.s && c.e === sp.e) { if (mouse && mode === 'move') editItem(it.id); return renderCal(); }
+    if (sp && c.s === sp.s && c.e === sp.e) { if (mouse && mode === 'move') editItem(it.id); return barRefresh(); }
     const snap = snapshot();
     Object.assign(it, dateRange(c.s, c.e));
     commit(); toast(`${dateText(it.date)}${it.end ? '〜' + dateText(it.end) : ''} にしました`, snap);
@@ -1586,7 +1699,7 @@ function barPointer(e) {
     removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel);
     return was;
   }
-  const cancel = c => { if (c.pointerId === pid && stop()) renderCal(); };
+  const cancel = c => { if (c.pointerId === pid && stop()) barRefresh(); };
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', cancel);
 }
 // ‹ › step a month or a week; the month follows the week so switching views stays near the same days
@@ -1610,7 +1723,8 @@ $('calView').onclick = e => {
   // into 週: today's week when this month is on screen, otherwise the month's first week
   if (v === 'bar' && !barStart) barStart = barHome();
   if (v === 'week') { const t = localDay(); calWeek = mondayOf(t.slice(0, 7) === localDay(calMonth).slice(0, 7) ? t : localDay(calMonth)); }
-  S.calView = v; saveLocal(); renderCal();
+  if (v === 'bar') barStart = barHome();
+  S.calView = v; saveLocal(); if (v === 'bar') applySplit(); else renderCal();
 };
 $('calClose').onclick = () => { S.right = ''; saveLocal(); applySplit(); };
 // a change made in TODO Tree (the pane on the right, or another tab) shows up here
