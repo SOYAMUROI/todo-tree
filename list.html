@@ -52,6 +52,15 @@ a.round{color:var(--text)}
 .tab.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .tab.on .tc{color:var(--accent-ink);opacity:.85}
 .tab.add{padding:0 14px;color:var(--muted)}
+/* folding the header: the buttons row and the lists row hide, leaving a slim bar with the current list's name */
+.hmini{display:none;align-items:center;gap:6px;margin:0 18px;height:32px;padding:0 14px;border:1px solid var(--line);border-radius:16px;
+  background:var(--btn);box-shadow:var(--shadow);font-size:14px;max-width:calc(100% - 36px)}
+.hmini svg{width:18px;height:18px;flex:none}
+.hmini span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.hfold header{padding:calc(6px + env(safe-area-inset-top)) 0 4px}
+body.hfold header .top,body.hfold #tabs,body.hfold #tabs2{display:none}
+body.hfold .hmini{display:flex}
+body.hfold .col2 .colmain{padding-top:calc(8px + env(safe-area-inset-top))}
 
 /* ---------- sections and tasks ---------- */
 main{padding:0 0 0 18px;max-width:760px;margin:0 auto}
@@ -430,10 +439,12 @@ textarea.in{resize:none;overflow:hidden;line-height:1.45}
     <button class="round" id="bCal" aria-label="予定（カレンダー）を表示" title="タスクの日付をカレンダーで見る"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="lbl">予定</span></button>
     <button class="round" id="bCols" aria-label="TODOリストを2列に並べる" title="リストを2列に並べる"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/></svg><span class="lbl">2列</span></button>
     <a class="round" id="bTree" href="index.html" aria-label="TODO Tree（ツリー表示）を開く" title="TODO Tree を開く"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span class="lbl">ツリー</span></a>
+    <button class="round" id="bFold" aria-label="上の行をたためる" title="ボタンとリスト名の行をたたむ"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
     <button class="round" id="bSearch" aria-label="検索"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
     <button class="round" id="bSet" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><i class="dot" id="setDot" hidden></i></button>
   </div>
   <nav class="tabs" id="tabs"></nav>
+  <button class="hmini" id="hMini" aria-label="ボタンとリスト名の行を開く"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg><span id="hMiniT"></span></button>
   <div class="lbhead" id="lbHead" hidden></div>
 </header>
 <main id="main"></main>
@@ -522,6 +533,12 @@ function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.lists)) return normalize(s); } catch (e) {}
   return seed();
 }
+// folding the header is kept per device (a phone may fold it while a PC keeps it open)
+const HFOLD = 'todo-list-hfold';
+function setHFold(on) { document.body.classList.toggle('hfold', on); try { on ? localStorage.setItem(HFOLD, '1') : localStorage.removeItem(HFOLD); } catch (e) {} }
+try { if (localStorage.getItem(HFOLD)) document.body.classList.add('hfold'); } catch (e) {}
+$('bFold').onclick = () => setHFold(true);
+$('hMini').onclick = () => setHFold(false);
 function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function commit() { saveLocal(); render(); queueCloud(); }
 
@@ -558,6 +575,7 @@ const shownLists = () => twoCols() && S.cur2 !== S.cur ? [S.cur, S.cur2] : [S.cu
 function render() {
   if (!S.lists.some(l => l.id === S.cur2)) S.cur2 = (S.lists.find(l => l.id !== S.cur) || S.lists[0]).id;
   renderTabs(tabsEl, S.cur, switchList); renderLbHead(); renderMain();
+  { const l = S.lists.find(l => l.id === S.cur); $('hMiniT').textContent = l ? l.name : ''; }
   if (twoCols()) {
     renderTabs($('tabs2'), S.cur2, id => { S.cur2 = id; saveLocal(); render(); $('col2').scrollTop = 0; });
     renderSections($('main2'), S.lists.find(l => l.id === S.cur2));
