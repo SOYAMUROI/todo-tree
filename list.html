@@ -120,10 +120,10 @@ main.slide-l{animation:slidel .18s ease-out} main.slide-r{animation:slider .18s 
 .rhead{color:var(--accent);font-size:14px;font-weight:700;padding:14px 0 8px;border-bottom:1px solid var(--line)}
 
 /* ---------- floating buttons ---------- */
-.fab{position:fixed;z-index:12;right:max(20px,calc(50% - 360px));bottom:calc(26px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:0;
+.fab{position:fixed;z-index:12;right:calc(20px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;border:0;
   background:var(--accent);color:#fff;box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 50%,transparent);display:flex;align-items:center;justify-content:center}
 .fab svg{width:30px;height:30px;stroke-width:2.4}
-.trash{position:fixed;z-index:12;left:max(20px,calc(50% - 360px));bottom:calc(30px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;
+.trash{position:fixed;z-index:12;left:calc(20px + env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;border:0;
   background:var(--btn);color:var(--accent);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center}
 .trash b{position:absolute;top:-2px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--accent);color:#fff;font-size:11px;line-height:20px}
 .trash b:empty{display:none}
@@ -139,7 +139,9 @@ body.resizing{user-select:none;-webkit-user-select:none;cursor:col-resize}
 body.resizing .treepane iframe{pointer-events:none}
 body.split header,body.split main{width:var(--lw);max-width:none;margin:0}
 body.split .fab{right:auto;left:calc(var(--lw) - 88px)}
-body.split .trash{left:20px}
+body.split .trash{left:calc(20px + env(safe-area-inset-left))}
+/* two lists only: + sits at the screen's right edge, as on a phone */
+body.split.pane-list:not(.pane-tree):not(.pane-cal) .fab{left:auto;right:calc(20px + env(safe-area-inset-right))}
 body.split .toast{left:calc(var(--lw) / 2)}
 body.split .sheet{left:calc(var(--lw) / 2);width:min(520px,calc(var(--lw) - 24px))}
 body.split .composer{left:calc(var(--lw) / 2);width:min(600px,calc(var(--lw) - 24px))}
