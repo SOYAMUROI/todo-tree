@@ -60,6 +60,7 @@ a.round{color:var(--text)}
 body.hfold header{padding:calc(6px + env(safe-area-inset-top)) 0 4px}
 body.hfold header .top,body.hfold #tabs,body.hfold #tabs2{display:none}
 body.hfold .hmini{display:flex}
+.lbtop .hmini{flex:0 1 auto;min-width:0;max-width:30%;margin:0 2px 0 0;padding:0 10px}
 body.hfold .col2 .colmain{padding-top:calc(8px + env(safe-area-inset-top))}
 
 /* ---------- sections and tasks ---------- */
@@ -347,7 +348,7 @@ body.split .lbhead{max-width:none;margin:0}
 .lbtop .b{flex:none;min-width:0;padding:5px 11px;font-size:13px}
 .lbtop .calview{margin-left:auto}
 .lbtop .x{flex:none;border:0;background:none;color:var(--muted);font-size:20px;padding:2px 6px}
-.lbdays{display:flex;justify-content:flex-end;border-bottom:1px solid var(--line)}
+.lbdays{display:flex;justify-content:flex-end;border-bottom:1px solid var(--line);touch-action:pan-y}
 .lbdh,.lbw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:var(--lbw);flex:none}
 .lbdh{border-left:1px solid var(--line)}
 .lbw{--ec:var(--accent);position:relative;align-self:stretch;align-items:center;margin:-10px -18px -10px 0;border-left:1px solid var(--line);cursor:crosshair;touch-action:pan-y}
@@ -1105,6 +1106,24 @@ const onPress = e => {
 mainEl.addEventListener('pointerdown', onPress);
 mainEl.addEventListener('pointerdown', e => { if (e.target.closest('.lbw') && !(e.pointerType === 'mouse' && e.button !== 0)) barPointer(e); });
 $('main2').addEventListener('pointerdown', onPress);
+// バー in the list: a finger swiping sideways over the bars or the days moves the dates, a day per column swept
+function barSwipe(e) {
+  if (e.pointerType === 'mouse' || !lbMode() || !e.target.closest('.lbw,.lbdays')) return;
+  const pid = e.pointerId, sx = e.clientX, sy = e.clientY, base = barStart || barHome();
+  const dw = (e.target.closest('.lbw,.lbdh') || $('lbHead').querySelector('.lbdh')).getBoundingClientRect().width / barN;
+  let on = false, shift = 0;
+  const move = m => {
+    if (m.pointerId !== pid || barDrag) return;
+    const dx = m.clientX - sx, dy = m.clientY - sy;
+    if (!on) { if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(dy) * 1.5) return; on = true; }
+    const n = -Math.round(dx / dw);
+    if (n !== shift) { shift = n; barStart = addDays(base, n); render(); }
+  };
+  const end = u => { if (u.pointerId !== pid) return; removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); };
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+}
+mainEl.addEventListener('pointerdown', barSwipe);
+$('lbHead').addEventListener('pointerdown', barSwipe);
 $('main2').addEventListener('contextmenu', e => { if (e.target.closest('.item')) e.preventDefault(); });
 addEventListener('touchmove', e => { if (drag || calSel || calMove || calTime || barDrag) e.preventDefault(); }, { passive: false });
 mainEl.addEventListener('contextmenu', e => { if (e.target.closest('.item')) e.preventDefault(); });
@@ -1603,7 +1622,7 @@ function lbSecStrip(x, its, color) {
 // the week bar on top of the list: ‹ the week › 今日, the view (月・週 go back to the 予定 pane), and the days
 function renderLbHead() {
   const h = $('lbHead'), lb = lbMode();
-  h.hidden = !lb; if (!lb) return h.replaceChildren();
+  h.hidden = !lb; if (!lb) { h.before($('hMini')); return h.replaceChildren(); }
   if (!barStart) barStart = barHome();
   const a = dateOf(barStart), b = dateOf(addDays(barStart, 6)), today = localDay();
   const top = el('div', 'lbtop');
@@ -1624,7 +1643,8 @@ function renderLbHead() {
     view.append(btn);
   }
   const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'バーを閉じる'); x.onclick = () => { S.right = ''; saveLocal(); applySplit(); };
-  top.append(prev, title, next, now, view, x);
+  // folded, the list's name sits at the left of this row instead of on a row of its own
+  top.append($('hMini'), prev, title, next, now, view, x);
   const days = el('div', 'lbdays'), dh = el('div', 'lbdh');
   for (let i = 0; i < 7; i++) {
     const key = addDays(barStart, i), d = dateOf(key), wd = d.getDay(), hol = holidayOf(key);
