@@ -346,9 +346,12 @@ body.split .lbhead{max-width:none;margin:0}
 .lbtop h2{margin:0 4px;font-size:16px;white-space:nowrap}
 .lbtop .nav{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:16px;line-height:1}
 .lbtop .b{flex:none;min-width:0;padding:5px 11px;font-size:13px}
-.lbtop .calview{margin-left:auto}
+.lbtop .calview{margin-left:auto;flex:none}
 .lbtop .x{flex:none;border:0;background:none;color:var(--muted);font-size:20px;padding:2px 6px}
-.lbdays{display:flex;justify-content:flex-end;border-bottom:1px solid var(--line);touch-action:pan-y}
+.lbdays{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.lbdays .lbtop{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;padding:0 8px 0 0}
+.lbdays .lbtop::-webkit-scrollbar{display:none}
+.lbdh{touch-action:pan-y}
 .lbdh,.lbw{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:var(--lbw);flex:none}
 .lbdh{border-left:1px solid var(--line)}
 .lbw{--ec:var(--accent);position:relative;align-self:stretch;align-items:center;margin:-10px -18px -10px 0;border-left:1px solid var(--line);cursor:crosshair;touch-action:pan-y}
@@ -365,7 +368,8 @@ body.split .lbhead{max-width:none;margin:0}
   body.listbar .item{gap:10px;padding-right:18px}
   body.listbar .item .dcol,body.listbar .item .tags{display:none}
   body.listbar .txt{font-size:15px}
-  .lbw .bc-bar span{display:none}.lbtop h2{font-size:14px}.lbtop{gap:5px}.lbtop .calview button{padding:5px 9px}}
+  .lbw .bc-bar span{display:none}.lbtop h2{font-size:13px;margin:0 1px}.lbtop{gap:4px}.lbtop .calview button{padding:4px 7px;font-size:12px}
+  .lbtop .nav{width:28px;height:28px}.lbtop .b{padding:4px 8px;font-size:12px}.lbtop .x{padding:2px 2px}}
 
 /* ---------- toast ---------- */
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;
@@ -1108,7 +1112,7 @@ mainEl.addEventListener('pointerdown', e => { if (e.target.closest('.lbw') && !(
 $('main2').addEventListener('pointerdown', onPress);
 // バー in the list: a finger swiping sideways over the bars or the days moves the dates, a day per column swept
 function barSwipe(e) {
-  if (e.pointerType === 'mouse' || !lbMode() || !e.target.closest('.lbw,.lbdays')) return;
+  if (e.pointerType === 'mouse' || !lbMode() || !e.target.closest('.lbw,.lbdh')) return;
   const pid = e.pointerId, sx = e.clientX, sy = e.clientY, base = barStart || barHome();
   const dw = (e.target.closest('.lbw,.lbdh') || $('lbHead').querySelector('.lbdh')).getBoundingClientRect().width / barN;
   let on = false, shift = 0;
@@ -1630,7 +1634,8 @@ function renderLbHead() {
   prev.setAttribute('aria-label', '前の週'); next.setAttribute('aria-label', '次の週');
   const step = n => { barStart = addDays(barStart, 7 * n); render(); };
   prev.onclick = () => step(-1); next.onclick = () => step(1); now.onclick = () => { barStart = barHome(); render(); };
-  const title = el('h2', '', `${wide() ? a.getFullYear() + '年' : ''}${a.getMonth() + 1}月${a.getDate()}日〜${b.getMonth() !== a.getMonth() ? b.getMonth() + 1 + '月' : ''}${b.getDate()}日`);
+  const title = el('h2', '', wide() ? `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日〜${b.getMonth() !== a.getMonth() ? b.getMonth() + 1 + '月' : ''}${b.getDate()}日`
+    : `${a.getMonth() + 1}/${a.getDate()}〜${b.getMonth() !== a.getMonth() ? b.getMonth() + 1 + '/' : ''}${b.getDate()}`);
   const view = el('div', 'calview');
   for (const [v, t] of [['month', '月'], ['week', '週'], ['bar', 'バー']]) {
     const btn = el('button', v === 'bar' ? 'on' : '', t);
@@ -1652,8 +1657,9 @@ function renderLbHead() {
     c.append(el('b', '', d.getDate()), el('small', '', WD[wd])); if (hol) c.title = hol;
     dh.append(c);
   }
-  days.append(dh);
-  h.replaceChildren(top, days);
+  // one row: the controls over the task names, the days over the bars
+  days.append(top, dh);
+  h.replaceChildren(days);
 }
 function barRow(it, color) {
   const r = el('div', 'bc-row bc-task' + (it.done ? ' done' : '')); r.dataset.id = it.id; r.style.setProperty('--ec', color);
