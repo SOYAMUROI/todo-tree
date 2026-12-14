@@ -528,7 +528,7 @@ function normalize(s) {
       done: !!i.done, doneAt: +i.doneAt || 0, trash: 'trash' in i ? !!i.trash : !!i.done, color: i.color in COLORS ? i.color : '', memo: String(i.memo || ''), order: +i.order || 0,
       prio: i.prio in PRIO ? i.prio : '', doing: !!i.doing, ...dateRange(i.date, i.end), ...timeRange(i.st, i.et) };
   });
-  return { lists, items, cur: lists.some(l => l.id === s.cur) ? s.cur : lists[0].id,
+  return { lists, items, cur: lists.some(l => l.id === s.cur) ? s.cur : lists[0].id, curAt: +s.curAt || 0,
     collapsed: s.collapsed || {}, lastSec: s.lastSec || {}, addTop: !!s.addTop, calHide: s.calHide || {}, calView: ['week', 'bar'].includes(s.calView) ? s.calView : 'month', barFold: s.barFold || {},
     splitW: +s.splitW || 460, cur2: s.cur2,
     // beside the list: TODO Tree and/or a second list (earlier versions showed one or the other)
@@ -684,7 +684,7 @@ function renderSearch() {
 }
 function switchList(id, dir = 0) {
   if (!S.lists.some(l => l.id === id)) return;
-  S.cur = id; saveLocal(); render(); scrollTo(0, 0);
+  pickList(id); saveLocal(); render(); scrollTo(0, 0);
   if (dir) { mainEl.classList.remove('slide-l', 'slide-r'); void mainEl.offsetWidth; mainEl.classList.add(dir > 0 ? 'slide-l' : 'slide-r'); }
 }
 
@@ -805,7 +805,7 @@ function editItem(id) {
 
 function newList() {
   const l = { id: uid(), name: '新しいリスト', sections: [{ id: uid(), name: 'TODAY' }, { id: uid(), name: '明日やること' }] };
-  S.lists.push(l); S.cur = l.id; commit(); editList(l.id);
+  S.lists.push(l); pickList(l.id); commit(); editList(l.id);
 }
 function editList(id, focusSec) {
   const l = S.lists.find(l => l.id === id); if (!l) return;
@@ -1793,7 +1793,27 @@ $('fab').onclick = () => openComposer();
 /* ---------- cloud sync (PC <-> phone) ---------- */
 // Same account as TODO Tree, stored next to its board at users/<uid>/boards/list
 const CLIENT = uid();
-const sync = { ref: null, ready: false, writing: false, queued: false, lastSent: null, pending: null, pendingBase: null, timer: 0, state: 'off', text: 'この端末のみ' };
+const sync = { ref: null, ready: false, writing: false, queued: false, lastSent: null, pending: null, pendingBase: null, timer: 0, state: 'off', text: 'この端末のみ',
+  cloudCur: { cur: '', curAt: 0 }, curTimer: 0, wantCur: null };
+// The list on screen is kept in the cloud too (cur/curAt, beside the lists), so a browser with nothing
+// saved (a private window, or one whose storage was cleared) opens the list last chosen on any device.
+// It is read once when the page opens: switching lists on one device never moves another that is open.
+function pickList(id) {
+  S.cur = id; S.curAt = Date.now(); sync.wantCur = null;
+  sync.cloudCur = { cur: id, curAt: S.curAt };
+  clearTimeout(sync.curTimer);
+  sync.curTimer = setTimeout(() => {
+    // update only: the doc must already hold the lists, or other devices would read an empty account
+    if (sync.ready && sync.ref) sync.ref.update(sync.cloudCur).catch(() => {});
+  }, 1500);
+}
+function tryWantCur() {
+  const id = sync.wantCur;
+  if (!id || !S.lists.some(l => l.id === id)) return;
+  sync.wantCur = null;
+  if (S.cur === id) return;
+  S.cur = id; saveLocal(); render(); scrollTo(0, 0);
+}
 const listOut = ({ id, name, sections }) => ({ id, name, sections: sections.map(({ id, name }) => ({ id, name })) });
 const itemOut = ({ id, list, sec, text, done, doneAt, trash, color, memo, order, prio, doing, date, end, st, et }) => ({ id, list, sec, text, done, doneAt, trash, color, memo, order, prio, doing, date, end, st, et });
 // the account's own lists; shared ones are kept in their shared docs instead
@@ -1822,7 +1842,8 @@ async function flushCloud() {
   if (str === sync.lastSent) { setSync('ok', '同期済み'); return; }
   sync.writing = true;
   try {
-    await sync.ref.set({ ...JSON.parse(str), client: CLIENT, savedAt: Date.now() });
+    const cc = sync.cloudCur.curAt >= S.curAt ? sync.cloudCur : { cur: S.cur, curAt: S.curAt };
+    await sync.ref.set({ ...JSON.parse(str), ...cc, client: CLIENT, savedAt: Date.now() });
     sync.lastSent = str;
     setSync('ok', '同期済み');
   } catch (e) {
@@ -1841,13 +1862,17 @@ function onRemote(snap) {
   if (snap.metadata && snap.metadata.fromCache) return;
   if (!snap.exists) { if (!sync.ready) { sync.ready = true; flushCloud(); } return; } // first use: upload this device's lists
   const d = snap.data();
-  if (d.client === CLIENT) { sync.ready = true; return; } // this device's own save coming back
+  const rAt = +d.curAt || 0;
+  if (d.cur && rAt > sync.cloudCur.curAt) sync.cloudCur = { cur: String(d.cur), curAt: rAt };
+  // opening the page: the list chosen more recently (here or on another device) is the one shown
+  if (!sync.ready && d.cur && rAt > (S.curAt || 0)) { sync.wantCur = String(d.cur); S.curAt = rAt; }
+  if (d.client === CLIENT) { sync.ready = true; tryWantCur(); return; } // this device's own save coming back
   const remote = normalize({ lists: d.lists, items: d.items, cur: S.cur });
   const remoteStr = contentOf(remote);
   const localDirty = sync.ready && contentOf(S) !== sync.lastSent;
   sync.ready = true;
-  if (remoteStr === contentOf(S)) { sync.lastSent = remoteStr; setSync('ok', '同期済み'); return; }
-  if (localDirty) return; // this device's newer edit is about to be written
+  if (remoteStr === contentOf(S)) { sync.lastSent = remoteStr; setSync('ok', '同期済み'); tryWantCur(); return; }
+  if (localDirty) { tryWantCur(); return; } // this device's newer edit is about to be written
   sync.lastSent = remoteStr;
   sync.pending = remote;
   sync.pendingBase = contentOf(S);
@@ -1857,7 +1882,7 @@ function applyRemote() {
   if (!sync.pending || isBusy()) return;
   const r = sync.pending; sync.pending = null;
   // edited here while it waited: this device's edit is newer, so it is kept and sent
-  if (contentOf(S) !== sync.pendingBase) { sync.lastSent = null; queueCloud(); return; }
+  if (contentOf(S) !== sync.pendingBase) { sync.lastSent = null; queueCloud(); tryWantCur(); return; }
   // shared lists come from their own docs and stay as they are
   const shL = S.lists.filter(l => l.sid), shIds = new Set(shL.map(l => l.id));
   S.items = r.items.filter(i => !shIds.has(i.list)).concat(S.items.filter(i => shIds.has(i.list)));
@@ -1865,6 +1890,7 @@ function applyRemote() {
   if (!S.lists.some(l => l.id === S.cur)) S.cur = S.lists[0].id;
   saveLocal(); render();
   setSync('ok', '同期済み');
+  tryWantCur();
 }
 setInterval(() => { applyRemote(); applySharedPending(); }, 1000);
 
@@ -1911,8 +1937,8 @@ function onSharedDoc(sid, d) {
   st.lastSent = str; st.pending = null;
   if (mine) S.lists[S.lists.indexOf(mine)] = list; else S.lists.push(list);
   S.items = S.items.filter(i => i.list !== sid).concat(r.items);
-  if (joinWanted === sid) { S.cur = sid; joinWanted = null; }
-  saveLocal(); render();
+  if (joinWanted === sid) { pickList(sid); joinWanted = null; }
+  saveLocal(); render(); tryWantCur();
 }
 function applySharedPending() {
   if (isBusy()) return;
@@ -2064,7 +2090,7 @@ async function initFirebase(cfg) {
 function onAuth(u) {
   if (fb.unsub) { fb.unsub(); fb.unsub = null; }
   if (fb.unsubShared) { fb.unsubShared(); fb.unsubShared = null; }
-  Object.assign(sync, { ref: null, ready: false, lastSent: null, pending: null });
+  Object.assign(sync, { ref: null, ready: false, lastSent: null, pending: null, wantCur: null, cloudCur: { cur: '', curAt: 0 } });
   fb.user = u;
   document.querySelectorAll('[data-role=acct]').forEach(paintAcct);
   if (!u) {
@@ -2075,6 +2101,7 @@ function onAuth(u) {
   const { F, db } = fb.api, d = F.doc(db, 'users', u.uid, 'boards', 'list');
   sync.ref = {
     set: data => F.setDoc(d, data).catch(e => { throw { code: fbCode(e) }; }),
+    update: data => F.updateDoc(d, data),
     onSnapshot: (next, err) => F.onSnapshot(d, { includeMetadataChanges: true }, s => next({ exists: s.exists(), data: () => s.data(), metadata: s.metadata }), err)
   };
   setSync('busy', '同期中…');
