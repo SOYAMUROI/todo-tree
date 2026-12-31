@@ -150,7 +150,7 @@ body.split .composer{left:calc(var(--lw) / 2);width:min(600px,calc(var(--lw) - 2
 @media (max-width:899px){#bCols{display:none}}
 /* on a PC the two pane buttons also say what they show */
 .lbl{display:none}
-@media (min-width:900px){#bCols,#bTree,#bCal{width:auto;padding:0 16px 0 12px;border-radius:23px;gap:6px;text-decoration:none}.lbl{display:inline;font-size:14px;font-weight:600}}
+@media (min-width:900px){#bNotes,#bCols,#bTree,#bCal{width:auto;padding:0 16px 0 12px;border-radius:23px;gap:6px;text-decoration:none}.lbl{display:inline;font-size:14px;font-weight:600}}
 /* the second list column, in the right pane */
 .col2{display:none;position:fixed;z-index:5;top:0;bottom:0;left:var(--lw);right:0;overflow:auto;background:var(--bg);border-left:1px solid var(--line);overscroll-behavior:contain}
 body.pane-list .col2{display:block}
@@ -371,6 +371,51 @@ body.split .lbhead{max-width:none;margin:0}
   .lbw .bc-bar span{display:none}.lbtop h2{font-size:13px;margin:0 1px}.lbtop{gap:4px}.lbtop .calview button{padding:4px 7px;font-size:12px}
   .lbtop .nav{width:28px;height:28px}.lbtop .b{padding:4px 8px;font-size:12px}.lbtop .x{padding:2px 2px}}
 
+/* ---------- 付箋: every list's tasks as sticky notes on one free board, over the whole screen ---------- */
+.board{display:none;position:fixed;inset:0;z-index:11;flex-direction:column;background:color-mix(in srgb,var(--line) 45%,var(--bg))}
+body.board-on{overflow:hidden}
+body.board-on .board{display:flex}
+.bdhead{flex:none;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.bdhead h2{margin:0 4px;font-size:17px;white-space:nowrap}
+.bdhead .b{flex:none;min-width:0;padding:6px 12px;font-size:14px;white-space:nowrap}
+.bdhead .b.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.bdhead .nav{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:17px;line-height:1}
+#bdLasso::before{content:"";display:inline-block;width:13px;height:11px;margin-right:6px;border:1.5px dashed currentColor;border-radius:3px;vertical-align:-1px}
+@media (max-width:899px){.bdhead{flex-wrap:wrap;gap:6px;padding-left:10px;padding-right:6px}.bdhead h2{flex:1;margin:0}.bdhead .calfilter{order:10;flex-basis:100%;padding:0}}
+.bdview{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.bdview.panning{cursor:grabbing}
+.bdview.lasso,.bdview.lasso *{cursor:crosshair!important}
+.bdhint{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:2;padding:6px 14px;border-radius:14px;background:#2b2f33;color:#fff;font-size:13px;pointer-events:none;max-width:calc(100% - 24px);text-align:center}
+.bdworld{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0}
+.note1{--ec:var(--accent);position:absolute;width:160px;height:120px;display:flex;flex-direction:column;gap:3px;padding:9px 10px 8px;border-radius:3px 3px 12px 3px;
+  background:color-mix(in srgb,var(--ec) 20%,var(--panel));border-top:4px solid var(--ec);box-shadow:0 3px 8px rgba(0,0,0,.18);cursor:pointer;overflow:hidden}
+.note1.c-pink{background:var(--c-pink)} .note1.c-yellow{background:var(--c-yellow)} .note1.c-blue{background:var(--c-blue)}
+.note1.c-green{background:var(--c-green)} .note1.c-gray{background:var(--c-gray)}
+.note1.up{box-shadow:0 12px 26px rgba(0,0,0,.32);cursor:grabbing}
+.n1-top{flex:none;display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted)}
+.n1-top span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note1 .circle{width:20px;height:20px;background:var(--bg)}
+.note1 .circle::before{inset:-8px}
+.note1.checked .circle{background:#a8acb1;border-color:#a8acb1}
+.note1.checked .circle::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.n1-t{flex:1;min-height:0;overflow:hidden;font-size:14px;line-height:1.35;white-space:pre-wrap;word-break:break-word}
+.note1.checked{opacity:.6} .note1.checked .n1-t{text-decoration:line-through;color:var(--muted)}
+.n1-b{flex:none;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden}
+.n1-b .tag{font-size:10px;padding:3px 5px}
+.n1-b .late{color:#f08c2e} .n1-b .today{color:var(--warn)}
+/* a dashed frame round notes that belong together: held by its name or its edge, the inside is left for the notes */
+.grp{position:absolute;border:calc(2.5px * var(--lz,1)) dashed var(--ec);border-radius:18px;background:color-mix(in srgb,var(--ec) 7%,transparent);pointer-events:none}
+.grp i{position:absolute;pointer-events:auto;cursor:move}
+.grp i.gt{left:-9px;right:-9px;top:-9px;height:18px} .grp i.gb{left:-9px;right:-9px;bottom:-9px;height:18px}
+.grp i.gl{top:-9px;bottom:-9px;left:-9px;width:18px} .grp i.gr{top:-9px;bottom:-9px;right:-9px;width:18px}
+.grp i.rs{right:-14px;bottom:-14px;width:32px;height:32px;cursor:nwse-resize}
+.grp i.rs::after{content:"";position:absolute;right:9px;bottom:9px;width:11px;height:11px;border:solid var(--ec);border-width:0 3px 3px 0;border-radius:0 0 6px 0}
+.grp b{position:absolute;left:16px;bottom:calc(100% - 9px);max-width:max(120px,calc(100% - 32px));transform:scale(var(--lz,1));transform-origin:0 100%;padding:3px 11px;border-radius:11px;background:var(--ec);color:#fff;
+  font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:auto;cursor:move}
+.bdsel{position:absolute;border:calc(2.5px * var(--lz,1)) dashed var(--accent);border-radius:18px;background:color-mix(in srgb,var(--accent) 12%,transparent);pointer-events:none}
+.sw.lines button.on{outline-color:var(--text)}
+@media (max-width:480px){header .top{gap:5px;padding:0 12px}header .round{width:40px;height:40px}}
+
 /* ---------- toast ---------- */
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:14px;
   padding:10px 10px 10px 18px;border-radius:12px;background:#2b2f33;color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:calc(100vw - 32px)}
@@ -444,6 +489,7 @@ textarea.in{resize:none;overflow:hidden;line-height:1.45}
     <div class="search" id="searchBox" hidden><input id="q" type="search" placeholder="すべてのリストを検索" enterkeyhint="search"><button id="qClose" aria-label="検索を閉じる">×</button></div>
     <span class="grow" id="spacer"></span>
     <button class="round" id="bCal" aria-label="予定（カレンダー）を表示" title="タスクの日付をカレンダーで見る"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="lbl">予定</span></button>
+    <button class="round" id="bNotes" aria-label="付箋ボードを表示" title="すべてのタスクを付箋にして自由に並べる"><svg viewBox="0 0 24 24"><path d="M4 4h16v10l-6 6H4z"/><path d="M20 14h-6v6"/></svg><span class="lbl">付箋</span></button>
     <button class="round" id="bCols" aria-label="TODOリストを2列に並べる" title="リストを2列に並べる"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"/></svg><span class="lbl">2列</span></button>
     <a class="round" id="bTree" href="index.html" aria-label="TODO Tree（ツリー表示）を開く" title="TODO Tree を開く"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span class="lbl">ツリー</span></a>
     <button class="round" id="bFold" aria-label="上の行をたためる" title="ボタンとリスト名の行をたたむ"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
@@ -463,6 +509,11 @@ textarea.in{resize:none;overflow:hidden;line-height:1.45}
 </section>
 <div class="treepane" id="treePane"><iframe id="treeFrame" title="TODO Tree"></iframe></div>
 <div class="divider" id="divider" title="ドラッグで幅を変更"></div>
+
+<section class="board" id="board" aria-label="付箋">
+  <div class="bdhead"><h2>付箋</h2><div class="calfilter" id="bdFilter"></div><button class="b" id="bdLasso" title="付箋のまわりをドラッグして、点線でくくる">くくる</button><button class="nav" id="bdOut" aria-label="縮小">−</button><button class="nav" id="bdIn" aria-label="拡大">＋</button><button class="b" id="bdFit" title="すべての付箋が入る大きさにする">全体</button><button class="x" id="bdClose" aria-label="付箋を閉じる">×</button></div>
+  <div class="bdview" id="bdView"><div class="bdhint" id="bdHint" hidden>なかまにする付箋のまわりをドラッグで囲んでください</div><div class="bdworld" id="bdWorld"></div></div>
+</section>
 
 <button class="trash" id="bTrash" aria-label="チェックしたタスクをゴミ箱へ"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><b id="trashN"></b></button>
 <button class="fab" id="fab" aria-label="タスクを追加"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -512,6 +563,15 @@ function dateRange(date, end) {
   if (!date) [date, end] = [end, ''];
   return { date, end: end > date ? end : '' };
 }
+// 付箋: where each task's note sits, and the dashed frames. Keys are sorted so equal boards compare equal as text.
+const GROUP_COLORS = ['#e5484d', '#f08c2e', '#16a34a', '#3b82f6', '#8b5cf6', '#6b7280'];
+function normBoard(b) {
+  const n = v => Math.round(+v) || 0, pos = {}, src = (b && b.pos) || {};
+  for (const id of Object.keys(src).sort()) if (src[id]) pos[id] = { x: n(src[id].x), y: n(src[id].y), z: n(src[id].z) };
+  const groups = ((b && b.groups) || []).filter(g => g && g.id != null).map(g => ({ id: String(g.id), name: String(g.name ?? ''),
+    color: GROUP_COLORS.includes(g.color) ? g.color : GROUP_COLORS[0], x: n(g.x), y: n(g.y), w: Math.max(80, n(g.w)), h: Math.max(60, n(g.h)) }));
+  return { pos, groups };
+}
 function normalize(s) {
   const lists = (s.lists || []).filter(l => l && l.id != null).map(l => ({
     id: String(l.id), name: String(l.name ?? ''), ...(l.sid ? { sid: String(l.sid) } : {}),
@@ -531,6 +591,7 @@ function normalize(s) {
   return { lists, items, cur: lists.some(l => l.id === s.cur) ? s.cur : lists[0].id, curAt: +s.curAt || 0,
     collapsed: s.collapsed || {}, lastSec: s.lastSec || {}, addTop: !!s.addTop, calHide: s.calHide || {}, calView: ['week', 'bar'].includes(s.calView) ? s.calView : 'month', barFold: s.barFold || {},
     splitW: +s.splitW || 460, cur2: s.cur2,
+    board: normBoard(s.board), boardOn: !!s.boardOn, boardHide: s.boardHide || {}, boardView: s.boardView && s.boardView.z > 0 ? s.boardView : null,
     // beside the list: TODO Tree and/or a second list (earlier versions showed one or the other)
     right: 'right' in s ? (['tree', 'cal'].includes(s.right) ? s.right : '')
       : ('showTree' in s ? !!s.showTree : s.split !== false && s.pane !== 'list') ? 'tree' : '',
@@ -562,7 +623,7 @@ const findItem = id => S.items.find(i => i.id === id);
 
 /* ---------- undo (one step, from the toast) ---------- */
 let undoSnap = null, toastTimer = 0;
-const snapshot = () => JSON.stringify({ lists: S.lists, items: S.items });
+const snapshot = () => JSON.stringify({ lists: S.lists, items: S.items, board: S.board });
 function toast(text, snap) {
   undoSnap = snap || null;
   $('toastT').textContent = text; $('toastU').hidden = !snap; $('toast').hidden = false;
@@ -571,14 +632,14 @@ function toast(text, snap) {
 $('toastU').onclick = () => {
   if (!undoSnap) return;
   const r = normalize({ ...JSON.parse(undoSnap), cur: S.cur });
-  S.lists = r.lists; S.items = r.items; S.cur = r.cur;
+  S.lists = r.lists; S.items = r.items; S.cur = r.cur; S.board = r.board;
   undoSnap = null; $('toast').hidden = true; commit();
 };
 
 /* ---------- render ---------- */
 const twoCols = () => document.body.classList.contains('pane-list');
 // the lists on screen: the main one, and the right-hand one when two are side by side
-const shownLists = () => twoCols() && S.cur2 !== S.cur ? [S.cur, S.cur2] : [S.cur];
+const shownLists = () => S.boardOn ? S.lists.filter(l => !S.boardHide[l.id]).map(l => l.id) : twoCols() && S.cur2 !== S.cur ? [S.cur, S.cur2] : [S.cur];
 function render() {
   if (!S.lists.some(l => l.id === S.cur2)) S.cur2 = (S.lists.find(l => l.id !== S.cur) || S.lists[0]).id;
   renderTabs(tabsEl, S.cur, switchList); renderLbHead(); renderMain();
@@ -589,6 +650,7 @@ function render() {
   }
   $('trashN').textContent = shownLists().reduce((n, id) => n + checkedIn(id).length, 0) || '';
   if (calShown()) renderCal();
+  if (S.boardOn) renderBoard();
 }
 function renderTabs(box, cur, pick) {
   const tabs = S.lists.map(l => {
@@ -924,7 +986,7 @@ function importFile() {
       if (!Array.isArray(d.lists)) throw 0;
       if (!confirm('今のリストをファイルの内容で置き換えます。よろしいですか？')) return;
       const snap = snapshot(), r = normalize({ ...d, cur: S.cur });
-      S.lists = r.lists; S.items = r.items; S.cur = r.cur;
+      S.lists = r.lists; S.items = r.items; S.cur = r.cur; if (d.board) S.board = r.board;
       closeSheet(); commit(); toast('読み込みました', snap);
     } catch (e) { toast('読み込めないファイルです'); }
   };
@@ -941,11 +1003,12 @@ function openDrawer() {
     return b;
   });
   const add = el('button', 'dl sub', '＋ 新しいリスト'); add.onclick = () => { closeDrawer(); newList(); };
+  const notes = el('button', 'dl sub', '▤ 付箋ボードを開く'); notes.onclick = () => { closeDrawer(); setBoard(true); };
   const edit = el('button', 'dl sub', '✎ 今のリストを編集'); edit.onclick = () => { closeDrawer(); editList(S.cur); };
   const bin = el('button', 'dl sub', '🗑 ゴミ箱の中を見る'); bin.onclick = () => { closeDrawer(); openTrash(); };
   const tree = el('a', 'dl sub', '↗ TODO Tree（ツリー表示）を開く'); tree.href = 'index.html'; tree.style.textDecoration = 'none';
   const foot = el('div', 'dfoot'), pill = el('span', 'pill'); pill.dataset.role = 'sync'; foot.append(pill);
-  drawer.replaceChildren(el('h2', '', 'リスト'), ...rows, add, edit, bin, el('hr', 'hr'), tree, foot);
+  drawer.replaceChildren(el('h2', '', 'リスト'), ...rows, add, notes, edit, bin, el('hr', 'hr'), tree, foot);
   paintSync();
   drawer.hidden = false; scrim.hidden = false;
 }
@@ -965,9 +1028,17 @@ function openComposer(date = '', end = '', st = '', et = '', sec = '') {
   composer.hidden = false; scrim.hidden = false;
   cText.focus(); autosize(cText); placeFloating();
 }
-function closeComposer() { if (composer.hidden) return; composer.hidden = true; scrim.hidden = true; cText.blur(); applyRemote(); }
+function closeComposer() { if (composer.hidden) return; composer.hidden = true; scrim.hidden = true; cText.blur(); boardAt = null; applyRemote(); }
 function paintComposer() {
   const l = compList(), out = [];
+  // on the 付箋 board no list is open, so the list is chosen here
+  if (S.boardOn) {
+    const sel = el('select', 'cdate'); sel.setAttribute('aria-label', 'リスト');
+    for (const x of S.lists) sel.append(new Option(x.name || '（無題）', x.id));
+    sel.value = l.id;
+    sel.onchange = () => { const n = S.lists.find(x => x.id === sel.value); comp.list = n.id; comp.sec = n.sections.some(x => x.id === S.lastSec[n.id]) ? S.lastSec[n.id] : n.sections[0].id; paintComposer(); };
+    out.push(sel);
+  }
   for (const x of l.sections) {
     const b = el('button', 'cchip' + (x.id === comp.sec ? ' on' : ''), x.name);
     b.onclick = () => { comp.sec = x.id; paintComposer(); cText.focus(); };
@@ -999,7 +1070,7 @@ function addFromComposer() {
   // added to the top: keep the typed order by placing the last line first
   for (const text of S.addTop ? [...lines].reverse() : lines)
     S.items.push({ id: uid(), list: l.id, sec: comp.sec, text, done: false, doneAt: 0, trash: false, color: comp.color, memo: '', order: nextOrder(comp.sec), prio: '', doing: false, date: comp.date, end: comp.end, ...timeRange(comp.st, comp.et) });
-  S.lastSec[l.id] = comp.sec; delete S.collapsed[comp.sec];
+  S.lastSec[l.id] = comp.sec; delete S.collapsed[comp.sec]; delete S.boardHide[l.id];
   cText.value = ''; autosize(cText); $('cSend').disabled = true;
   commit();
   if (lines.length > 1) toast(`${lines.length}件追加しました`);
@@ -1146,7 +1217,10 @@ mainEl.addEventListener('touchend', e => {
 // wide enough (a PC): the tree button shows TODO Tree beside the list instead of leaving the page
 const wide = () => innerWidth >= 900;
 function applySplit() {
-  const lb = lbMode(), tree = S.right === 'tree' && wide(), cal = S.right === 'cal' && wide() && !lb, lists = S.showCols && wide();
+  // the 付箋 board covers everything, so the panes wait until it is closed
+  const w0 = wide() && !S.boardOn, boardWas = document.body.classList.contains('board-on');
+  document.body.classList.toggle('board-on', S.boardOn);
+  const lb = lbMode(), tree = S.right === 'tree' && w0, cal = S.right === 'cal' && w0 && !lb, lists = S.showCols && w0;
   const was = twoCols(), calWas = calShown(), lbWas = document.body.classList.contains('listbar');
   document.body.classList.toggle('listbar', lb);
   document.body.classList.toggle('split', tree || cal || lists);
@@ -1154,7 +1228,7 @@ function applySplit() {
   document.body.classList.toggle('pane-cal', cal);
   document.body.classList.toggle('pane-list', lists);
   // phones: 予定 covers the whole screen
-  document.body.classList.toggle('cal-full', S.right === 'cal' && !wide() && !lb);
+  document.body.classList.toggle('cal-full', S.right === 'cal' && !wide() && !lb && !S.boardOn);
   $('bTree').classList.toggle('on', tree);
   $('bCal').classList.toggle('on', S.right === 'cal');
   $('bCols').classList.toggle('on', lists);
@@ -1166,7 +1240,7 @@ function applySplit() {
     document.body.style.setProperty('--tl', (lists ? 2 * w : w) + 'px');
     if (tree && !$('treeFrame').src) $('treeFrame').src = 'index.html?embed';
   }
-  if (was !== lists || calWas !== calShown() || lbWas !== lb) render();
+  if (was !== lists || calWas !== calShown() || lbWas !== lb || boardWas !== S.boardOn) render();
 }
 // each button shows or hides its own pane: the second list, and on the far right TODO Tree or 予定
 $('bTree').addEventListener('click', e => {
@@ -1784,6 +1858,252 @@ $('divider').addEventListener('pointerdown', e => {
   d.addEventListener('pointermove', move); d.addEventListener('pointerup', up, { once: true }); d.addEventListener('pointercancel', up, { once: true });
 });
 
+/* ---------- 付箋 (sticky-note board) ---------- */
+const NW = 160, NH = 120, NGAP = 14;
+const bdView = $('bdView'), bdWorld = $('bdWorld');
+let bdG = null, bdLasso = false, boardAt = null; // the gesture under way; drawing a frame; where a new note goes
+let bdV = { x: 0, y: 0, z: 1 };
+function setBoard(on) { closeAll(); setLasso(false); S.boardOn = on; saveLocal(); applySplit(); }
+$('bNotes').onclick = () => setBoard(true);
+$('bdClose').onclick = () => setBoard(false);
+function setLasso(on) { bdLasso = on; bdView.classList.toggle('lasso', on); $('bdLasso').classList.toggle('on', on); $('bdHint').hidden = !on; }
+$('bdLasso').onclick = () => setLasso(!bdLasso);
+
+const hits = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const noteBox = p => ({ x: p.x, y: p.y, w: NW, h: NH });
+const topZ = () => Object.values(S.board.pos).reduce((m, p) => Math.max(m, p.z), 0);
+const centred = (p, g) => { const x = p.x + NW / 2, y = p.y + NH / 2; return x > g.x && x < g.x + g.w && y > g.y && y < g.y + g.h; };
+const placed = () => S.items.filter(i => !i.trash && S.board.pos[i.id]).map(i => noteBox(S.board.pos[i.id]));
+// the free spot nearest to x,y, clear of the other notes and of the frames
+function freeSpot(x, y) {
+  const taken = [...placed(), ...S.board.groups];
+  for (let r = 0; r < 40; r++) {
+    const ring = [];
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (Math.max(Math.abs(i), Math.abs(j)) === r) ring.push([i, j]);
+    ring.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    for (const [i, j] of ring) {
+      const b = { x: x + i * (NW + NGAP), y: y + j * (NH + NGAP), w: NW, h: NH };
+      if (!taken.some(t => hits(b, t))) return b;
+    }
+  }
+  return { x, y };
+}
+// tasks not on the board yet: a few go near the middle of the screen, many are laid out list by list, a column per section
+function placeNew() {
+  const pos = S.board.pos, miss = S.items.filter(i => !i.trash && !pos[i.id]).sort(byOrder);
+  if (!miss.length) return;
+  const old = [...placed(), ...S.board.groups];
+  const put = (it, x, y) => { pos[it.id] = { x: Math.round(x), y: Math.round(y), z: 0 }; };
+  if (boardAt || (old.length && miss.length <= 5)) {
+    const at = boardAt || toWorld(bdView.getBoundingClientRect().left + bdView.clientWidth / 2, bdView.getBoundingClientRect().top + bdView.clientHeight / 2);
+    for (const it of miss) { const p = freeSpot(at.x - NW / 2, at.y - NH / 2); put(it, p.x, p.y); }
+  } else {
+    let y = old.length ? Math.max(...old.map(b => b.y + b.h)) + 60 : 0;
+    for (const l of S.lists) {
+      let x = 0, rows = 0;
+      for (const s of l.sections) {
+        const its = miss.filter(i => i.sec === s.id); if (!its.length) continue;
+        its.forEach((it, n) => put(it, x + Math.floor(n / 6) * (NW + NGAP), y + n % 6 * (NH + NGAP)));
+        rows = Math.max(rows, Math.min(6, its.length)); x += Math.ceil(its.length / 6) * (NW + NGAP) + 30;
+      }
+      if (rows) y += rows * (NH + NGAP) + 50;
+    }
+  }
+  // positions of deleted tasks are let go only once they pile up (a shared list's tasks can arrive later than the board)
+  if (Object.keys(pos).length > S.items.length * 2 + 500) { const ids = new Set(S.items.map(i => i.id)); for (const id of Object.keys(pos)) if (!ids.has(id)) delete pos[id]; }
+  saveLocal(); queueCloud();
+}
+function toWorld(cx, cy) { const b = bdView.getBoundingClientRect(); return { x: (cx - b.left - bdV.x) / bdV.z, y: (cy - b.top - bdV.y) / bdV.z }; }
+function paintView() {
+  bdWorld.style.transform = `translate(${bdV.x}px,${bdV.y}px) scale(${bdV.z})`;
+  // the frames' names stay readable when zoomed out
+  bdWorld.style.setProperty('--lz', Math.max(1, Math.min(3, .85 / bdV.z)));
+}
+let viewTimer = 0;
+function keepView() { S.boardView = { ...bdV }; clearTimeout(viewTimer); viewTimer = setTimeout(saveLocal, 300); }
+function zoomAt(cx, cy, z) {
+  const b = bdView.getBoundingClientRect(), p = toWorld(cx, cy);
+  z = Math.max(.08, Math.min(2.5, z));
+  bdV = { x: cx - b.left - p.x * z, y: cy - b.top - p.y * z, z }; paintView(); keepView();
+}
+const zoomMid = f => { const b = bdView.getBoundingClientRect(); zoomAt(b.left + b.width / 2, b.top + b.height / 2, bdV.z * f); };
+$('bdIn').onclick = () => zoomMid(1.25);
+$('bdOut').onclick = () => zoomMid(.8);
+const onBoard = () => S.items.filter(i => !i.trash && !S.boardHide[i.list] && S.board.pos[i.id]);
+function fitBoard() {
+  const all = [...onBoard().map(i => noteBox(S.board.pos[i.id])), ...S.board.groups], W = bdView.clientWidth, H = bdView.clientHeight;
+  if (!all.length) { bdV = { x: 40, y: 40, z: 1 }; return paintView(); }
+  const x = Math.min(...all.map(b => b.x)), y = Math.min(...all.map(b => b.y)), w = Math.max(...all.map(b => b.x + b.w)) - x, h = Math.max(...all.map(b => b.y + b.h)) - y;
+  // the bin and ＋ buttons sit along the bottom
+  const z = Math.max(.08, Math.min(1.1, (W - 40) / w, (H - 130) / h));
+  bdV = { x: (W - w * z) / 2 - x * z, y: 30 + (H - 130 - h * z) / 2 - y * z, z }; paintView();
+}
+$('bdFit').onclick = () => { fitBoard(); S.boardView = null; saveLocal(); };
+
+function noteEl(it, p) {
+  const l = S.lists.find(l => l.id === it.list), sec = l.sections.find(x => x.id === it.sec);
+  const n = el('div', 'note1' + (it.color ? ' c-' + it.color : '') + (it.done ? ' checked' : '')); n.dataset.id = it.id;
+  n.style.setProperty('--ec', listColor(it.list)); n.style.left = p.x + 'px'; n.style.top = p.y + 'px'; n.style.zIndex = p.z + 1;
+  n.title = it.text + (it.memo ? '\n\n' + it.memo : '');
+  const top = el('div', 'n1-top'), c = el('button', 'circle'); c.setAttribute('aria-label', it.done ? 'チェックを外す' : 'チェックする');
+  top.append(c, el('span', '', `${l.name} › ${sec ? sec.name : ''}`));
+  n.append(top, el('div', 'n1-t', it.text));
+  if (it.date || it.prio || it.doing) {
+    const b = el('div', 'n1-b'), today = localDay();
+    if (it.prio) b.append(el('span', 'tag ' + it.prio, PRIO[it.prio]));
+    if (it.doing) b.append(el('span', 'tag doing', '対応中'));
+    if (it.date) b.append(el('span', !it.done && it.date <= today ? ((it.end || it.date) >= today ? 'today' : 'late') : '', dateText(it.date) + (it.end ? '〜' + dateText(it.end) : '')));
+    n.append(b);
+  }
+  return n;
+}
+function groupEl(g) {
+  const v = el('div', 'grp'); v.dataset.g = g.id; v.style.setProperty('--ec', g.color);
+  sizeGroup(v, g);
+  v.append(...['gt', 'gb', 'gl', 'gr', 'rs'].map(c => el('i', c)), el('b', '', g.name || 'なかま'));
+  return v;
+}
+const sizeGroup = (v, g) => Object.assign(v.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' });
+function renderBoard() {
+  if (!bdView.clientWidth) return;
+  if (S.boardView) bdV = { ...S.boardView };
+  placeNew();
+  const chip = (name, color, on, f) => { const b = el('button', 'cf' + (on ? ' on' : '')); b.style.setProperty('--ec', color); b.append(el('i'), document.createTextNode(name)); b.onclick = () => { f(); saveLocal(); render(); }; return b; };
+  const x0 = $('bdFilter').scrollLeft;
+  $('bdFilter').replaceChildren(...S.lists.map(l => chip(l.name || '（無題）', listColor(l.id), !S.boardHide[l.id],
+    () => { if (S.boardHide[l.id]) delete S.boardHide[l.id]; else S.boardHide[l.id] = true; })));
+  $('bdFilter').scrollLeft = x0;
+  // large frames first, so one inside another can still be reached
+  bdWorld.replaceChildren(...[...S.board.groups].sort((a, b) => b.w * b.h - a.w * a.h).map(groupEl), ...onBoard().map(i => noteEl(i, S.board.pos[i.id])));
+  // until the board is moved by hand it shows everything
+  if (S.boardView) paintView(); else fitBoard();
+}
+function editGroup(id, fresh) {
+  const g = S.board.groups.find(g => g.id === id); if (!g) return;
+  openSheet(fresh ? 'なかまに名前をつける' : 'なかまを編集', box => {
+    const name = field(box, 'なかまの名前', el('input', 'in')); name.value = g.name; name.placeholder = 'なかま';
+    name.oninput = () => { g.name = name.value; touched(); };
+    name.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) closeSheet(); };
+    const sw = el('div', 'sw lines');
+    for (const c of GROUP_COLORS) {
+      const b = el('button', c === g.color ? 'on' : ''); b.style.background = c; b.setAttribute('aria-label', '点線の色');
+      b.onclick = () => { g.color = c; sw.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); touched(); };
+      sw.append(b);
+    }
+    box.append(el('label', '', '点線の色'), sw);
+    const acts = el('div', 'acts'), del = el('button', 'b warn', '点線をはずす'), ok = el('button', 'b pri', '保存');
+    del.onclick = () => { const snap = snapshot(); S.board.groups = S.board.groups.filter(x => x.id !== id); closeSheet(); commit(); toast('点線をはずしました（付箋は残ります）', snap); };
+    ok.onclick = closeSheet;
+    acts.append(del, ok); box.append(acts);
+    if (fresh) requestAnimationFrame(() => name.focus());
+  });
+}
+// the drawn box becomes a frame that fits round the notes inside it
+function addGroup(r) {
+  const inn = onBoard().map(i => S.board.pos[i.id]).filter(p => centred(p, r)), pad = 20;
+  if (inn.length) {
+    const x = Math.min(...inn.map(p => p.x)), y = Math.min(...inn.map(p => p.y));
+    r = { x: x - pad, y: y - pad, w: Math.max(...inn.map(p => p.x)) + NW - x + 2 * pad, h: Math.max(...inn.map(p => p.y)) + NH - y + 2 * pad };
+  } else if (r.w < 80 || r.h < 60) return;
+  const g = { id: uid(), name: '', color: GROUP_COLORS[S.board.groups.length % GROUP_COLORS.length], ...r };
+  S.board.groups.push(g); S.board = normBoard(S.board);
+  setLasso(false); commit(); editGroup(g.id, true);
+}
+
+/* one finger or the mouse: drags a note, a frame or the board itself; two fingers zoom.
+   With a finger a note is picked up by a long press, as in the list, so the board can be moved from anywhere. */
+const bdPts = new Map();
+let bdMoved = false; // the click that ends a drag is not a tap
+function pickUp() {
+  const g = bdG, t = g.target, note = t.closest('.note1'), grp = t.closest('.grp');
+  if (bdLasso) { g.kind = 'lasso'; g.box = el('div', 'bdsel'); bdWorld.append(g.box); return; }
+  if (note) {
+    const p = S.board.pos[note.dataset.id]; g.kind = 'move'; g.things = [{ v: note, o: p, x: p.x, y: p.y }];
+    p.z = topZ() + 1; note.style.zIndex = p.z + 1; note.classList.add('up');
+  } else if (grp) {
+    const f = S.board.groups.find(x => x.id === grp.dataset.g);
+    if (t.classList.contains('rs')) { g.kind = 'size'; g.f = f; g.v = grp; g.w = f.w; g.h = f.h; return; }
+    // the frame carries the notes in it, and any smaller frame wholly inside
+    const at = (sel, o) => ({ v: bdWorld.querySelector(sel), o, x: o.x, y: o.y });
+    g.kind = 'move';
+    g.things = [...S.board.groups.filter(x => x === f || (x.x >= f.x && x.y >= f.y && x.x + x.w <= f.x + f.w && x.y + x.h <= f.y + f.h)).map(x => at(`[data-g="${CSS.escape(x.id)}"]`, x)),
+      ...Object.entries(S.board.pos).filter(([, p]) => centred(p, f)).map(([id, p]) => at(`[data-id="${CSS.escape(id)}"]`, p))];
+    // and they come to the front together, keeping their own order
+    const z0 = topZ();
+    g.things.filter(t => 'z' in t.o).sort((a, b) => a.o.z - b.o.z).forEach((t, i) => { t.o.z = z0 + 1 + i; if (t.v) t.v.style.zIndex = t.o.z + 1; });
+  } else { g.kind = 'pan'; g.vx = bdV.x; g.vy = bdV.y; bdView.classList.add('panning'); }
+}
+function bdDown(e) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (bdPts.size >= 2) return;
+  bdPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (bdPts.size === 2) {
+    if (bdG) { clearTimeout(bdG.timer); if (bdG.box) bdG.box.remove(); }
+    const [a, b] = [...bdPts.values()];
+    bdG = { ...bdG, kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: bdV.z, p: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
+    bdMoved = true; return;
+  }
+  bdMoved = false;
+  const touch = e.pointerType !== 'mouse', g = bdG = { target: e.target, sx: e.clientX, sy: e.clientY, at: toWorld(e.clientX, e.clientY), kind: '', timer: 0 };
+  if (touch && !bdLasso && e.target.closest('.note1')) {
+    g.hold = true;
+    g.timer = setTimeout(() => { if (bdG !== g || g.kind) return; bdMoved = true; pickUp(); if (navigator.vibrate) navigator.vibrate(12); }, 280);
+  }
+}
+function bdMove(e) {
+  const pt = bdPts.get(e.pointerId), g = bdG; if (!pt || !g) return;
+  pt.x = e.clientX; pt.y = e.clientY;
+  if (g.kind === 'pinch') {
+    if (bdPts.size < 2) return;
+    const [a, b] = [...bdPts.values()], r = bdView.getBoundingClientRect(), z = Math.max(.08, Math.min(2.5, g.z * Math.hypot(a.x - b.x, a.y - b.y) / g.d));
+    bdV = { x: (a.x + b.x) / 2 - r.left - g.p.x * z, y: (a.y + b.y) / 2 - r.top - g.p.y * z, z }; return paintView();
+  }
+  const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
+  if (!g.kind) {
+    if (Math.hypot(dx, dy) < (g.hold ? 8 : 4)) return;
+    clearTimeout(g.timer); bdMoved = true;
+    if (g.hold) g.target = bdView; // moved before the long press: the board moves, not the note
+    pickUp();
+  }
+  if (g.kind === 'pan') { bdV.x = g.vx + dx; bdV.y = g.vy + dy; paintView(); }
+  else if (g.kind === 'move') for (const t of g.things) {
+    t.o.x = Math.round(t.x + dx / bdV.z); t.o.y = Math.round(t.y + dy / bdV.z);
+    if (t.v) { t.v.style.left = t.o.x + 'px'; t.v.style.top = t.o.y + 'px'; }
+  } else if (g.kind === 'size') { g.f.w = Math.max(80, Math.round(g.w + dx / bdV.z)); g.f.h = Math.max(60, Math.round(g.h + dy / bdV.z)); sizeGroup(g.v, g.f); }
+  else if (g.kind === 'lasso') {
+    const p = toWorld(e.clientX, e.clientY);
+    g.r = { x: Math.min(p.x, g.at.x), y: Math.min(p.y, g.at.y), w: Math.abs(p.x - g.at.x), h: Math.abs(p.y - g.at.y) }; sizeGroup(g.box, g.r);
+  }
+}
+function bdUp(e) {
+  if (!bdPts.delete(e.pointerId) || !bdG) return;
+  const g = bdG;
+  if (g.kind === 'pinch' && bdPts.size) return; // the other finger is still down
+  clearTimeout(g.timer); bdG = null; bdView.classList.remove('panning');
+  if (g.box) g.box.remove();
+  if (g.kind === 'pan' || g.kind === 'pinch') keepView();
+  if (g.things || g.f) { if (!S.boardView) keepView(); commit(); } // the view stays put under what was just moved
+  else if (g.kind === 'lasso' && g.r && e.type === 'pointerup') addGroup(g.r);
+  applyRemote();
+}
+bdView.addEventListener('pointerdown', bdDown);
+addEventListener('pointermove', bdMove); addEventListener('pointerup', bdUp); addEventListener('pointercancel', bdUp);
+bdView.addEventListener('contextmenu', e => e.preventDefault());
+function bdTap(e) {
+  if (bdMoved || bdLasso) return false;
+  const n = e.target.closest('.note1'), g = e.target.closest('.grp');
+  if (n) e.target.closest('.circle') ? toggleCheck(n.dataset.id) : editItem(n.dataset.id);
+  else if (g) editGroup(g.dataset.g);
+  return !!(n || g);
+}
+bdView.addEventListener('click', bdTap);
+// a finger: browsers do not always send a click after a drag, so the tap is taken from touchend (which then sends none)
+bdView.addEventListener('touchend', e => { if (!e.touches.length && bdTap(e)) e.preventDefault(); }, { passive: false });
+// double click on an empty spot: a new note there
+bdView.addEventListener('dblclick', e => { if (bdLasso || e.target.closest('.note1,.grp')) return; const p = toWorld(e.clientX, e.clientY); openComposer(); boardAt = p; });
+bdView.addEventListener('wheel', e => { e.preventDefault(); if (!bdG) zoomAt(e.clientX, e.clientY, bdV.z * Math.exp(-e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .01 : .0015))); }, { passive: false });
+addEventListener('keydown', e => { if (e.key === 'Escape' && bdLasso) setLasso(false); });
+
 $('bMenu').onclick = openDrawer;
 $('bSearch').onclick = openSearch;
 $('bSet').onclick = openSettings;
@@ -1819,7 +2139,7 @@ const itemOut = ({ id, list, sec, text, done, doneAt, trash, color, memo, order,
 // the account's own lists; shared ones are kept in their shared docs instead
 const contentOf = s => {
   const sh = new Set(s.lists.filter(l => l.sid).map(l => l.id));
-  return JSON.stringify({ lists: s.lists.filter(l => !l.sid).map(listOut), items: s.items.filter(i => !sh.has(i.list)).map(itemOut) });
+  return JSON.stringify({ lists: s.lists.filter(l => !l.sid).map(listOut), items: s.items.filter(i => !sh.has(i.list)).map(itemOut), board: normBoard(s.board) });
 };
 function setSync(state, text) { sync.state = state; sync.text = text; paintSync(); }
 function paintSync() {
@@ -1856,7 +2176,7 @@ async function flushCloud() {
     if (sync.queued) { sync.queued = false; flushCloud(); }
   }
 }
-const isBusy = () => !!(drag || !sheet.hidden || !composer.hidden);
+const isBusy = () => !!(drag || bdG || !sheet.hidden || !composer.hidden);
 function onRemote(snap) {
   // the offline cache can be older than the server: never treat it as synced
   if (snap.metadata && snap.metadata.fromCache) return;
@@ -1867,7 +2187,8 @@ function onRemote(snap) {
   // opening the page: the list chosen more recently (here or on another device) is the one shown
   if (!sync.ready && d.cur && rAt > (S.curAt || 0)) { sync.wantCur = String(d.cur); S.curAt = rAt; }
   if (d.client === CLIENT) { sync.ready = true; tryWantCur(); return; } // this device's own save coming back
-  const remote = normalize({ lists: d.lists, items: d.items, cur: S.cur });
+  // saved by a version without the 付箋 board: this device's board is kept
+  const remote = normalize({ lists: d.lists, items: d.items, cur: S.cur, board: d.board || S.board });
   const remoteStr = contentOf(remote);
   const localDirty = sync.ready && contentOf(S) !== sync.lastSent;
   sync.ready = true;
@@ -1887,6 +2208,7 @@ function applyRemote() {
   const shL = S.lists.filter(l => l.sid), shIds = new Set(shL.map(l => l.id));
   S.items = r.items.filter(i => !shIds.has(i.list)).concat(S.items.filter(i => shIds.has(i.list)));
   S.lists = r.lists.filter(l => !shIds.has(l.id)).concat(shL);
+  S.board = r.board;
   if (!S.lists.some(l => l.id === S.cur)) S.cur = S.lists[0].id;
   saveLocal(); render();
   setSync('ok', '同期済み');
