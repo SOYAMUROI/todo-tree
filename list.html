@@ -403,14 +403,17 @@ body.board-on .board{display:flex}
 .n1-b{flex:none;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden}
 .n1-b .tag{font-size:10px;padding:3px 5px}
 .n1-b .late{color:#f08c2e} .n1-b .today{color:var(--warn)}
-/* a dashed frame round notes that belong together: held by its name or its edge, the inside is left for the notes */
+/* a dashed frame round notes that belong together: moved by its name, resized by its edges and corners; the inside is left for the notes */
 .grp{position:absolute;border:calc(2.5px * var(--lz,1)) dashed var(--ec);border-radius:18px;background:color-mix(in srgb,var(--ec) 7%,transparent);pointer-events:none}
-.grp i{position:absolute;pointer-events:auto;cursor:move}
-.grp i.gt{left:-9px;right:-9px;top:-9px;height:18px} .grp i.gb{left:-9px;right:-9px;bottom:-9px;height:18px}
-.grp i.gl{top:-9px;bottom:-9px;left:-9px;width:18px} .grp i.gr{top:-9px;bottom:-9px;right:-9px;width:18px}
-.grp i.rs{right:-14px;bottom:-14px;width:32px;height:32px;cursor:nwse-resize}
-.grp i.rs::after{content:"";position:absolute;right:9px;bottom:9px;width:11px;height:11px;border:solid var(--ec);border-width:0 3px 3px 0;border-radius:0 0 6px 0}
-.grp b{position:absolute;left:16px;bottom:calc(100% - 9px);max-width:max(120px,calc(100% - 32px));transform:scale(var(--lz,1));transform-origin:0 100%;padding:3px 11px;border-radius:11px;background:var(--ec);color:#fff;
+.grp i{--h:calc(20px * var(--lz,1));--o:calc(var(--h) / -2);position:absolute;pointer-events:auto}
+.grp i[data-d=t],.grp i[data-d=b]{left:0;right:0;height:var(--h);cursor:ns-resize}
+.grp i[data-d=l],.grp i[data-d=r]{top:0;bottom:0;width:var(--h);cursor:ew-resize}
+.grp i[data-d*=t]{top:var(--o)} .grp i[data-d*=b]{bottom:var(--o)} .grp i[data-d*=l]{left:var(--o)} .grp i[data-d*=r]{right:var(--o)}
+/* the corners show a round grip */
+.grp i.c{--h:calc(30px * var(--lz,1));width:var(--h);height:var(--h);cursor:nwse-resize}
+.grp i[data-d=tr],.grp i[data-d=bl]{cursor:nesw-resize}
+.grp i.c::after{content:"";position:absolute;inset:calc(9px * var(--lz,1));border-radius:50%;background:var(--bg);border:calc(2.5px * var(--lz,1)) solid var(--ec)}
+.grp b{position:absolute;left:calc(18px * var(--lz,1));bottom:calc(100% - 9px);max-width:max(120px,calc(100% - 32px));transform:scale(var(--lz,1));transform-origin:0 100%;padding:3px 11px;border-radius:11px;background:var(--ec);color:#fff;
   font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:auto;cursor:move}
 .bdsel{position:absolute;border:calc(2.5px * var(--lz,1)) dashed var(--accent);border-radius:18px;background:color-mix(in srgb,var(--accent) 12%,transparent);pointer-events:none}
 .sw.lines button.on{outline-color:var(--text)}
@@ -1960,7 +1963,7 @@ function noteEl(it, p) {
 function groupEl(g) {
   const v = el('div', 'grp'); v.dataset.g = g.id; v.style.setProperty('--ec', g.color);
   sizeGroup(v, g);
-  v.append(...['gt', 'gb', 'gl', 'gr', 'rs'].map(c => el('i', c)), el('b', '', g.name || 'なかま'));
+  v.append(...['t', 'b', 'l', 'r', 'tl', 'tr', 'bl', 'br'].map(d => { const i = el('i', d[1] ? 'c' : ''); i.dataset.d = d; return i; }), el('b', '', g.name || 'なかま'));
   return v;
 }
 const sizeGroup = (v, g) => Object.assign(v.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: g.h + 'px' });
@@ -2022,7 +2025,7 @@ function pickUp() {
     p.z = topZ() + 1; note.style.zIndex = p.z + 1; note.classList.add('up');
   } else if (grp) {
     const f = S.board.groups.find(x => x.id === grp.dataset.g);
-    if (t.classList.contains('rs')) { g.kind = 'size'; g.f = f; g.v = grp; g.w = f.w; g.h = f.h; return; }
+    if (t.dataset.d) { g.kind = 'size'; g.d = t.dataset.d; g.f = f; g.v = grp; g.o = { ...f }; return; }
     // the frame carries the notes in it, and any smaller frame wholly inside
     const at = (sel, o) => ({ v: bdWorld.querySelector(sel), o, x: o.x, y: o.y });
     g.kind = 'move';
@@ -2040,7 +2043,7 @@ function bdDown(e) {
   if (bdPts.size === 2) {
     if (bdG) { clearTimeout(bdG.timer); if (bdG.box) bdG.box.remove(); }
     const [a, b] = [...bdPts.values()];
-    bdG = { ...bdG, kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: bdV.z, p: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
+    bdG = { ...bdG, kind: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: bdV.z, p: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
     bdMoved = true; return;
   }
   bdMoved = false;
@@ -2055,7 +2058,7 @@ function bdMove(e) {
   pt.x = e.clientX; pt.y = e.clientY;
   if (g.kind === 'pinch') {
     if (bdPts.size < 2) return;
-    const [a, b] = [...bdPts.values()], r = bdView.getBoundingClientRect(), z = Math.max(.08, Math.min(2.5, g.z * Math.hypot(a.x - b.x, a.y - b.y) / g.d));
+    const [a, b] = [...bdPts.values()], r = bdView.getBoundingClientRect(), z = Math.max(.08, Math.min(2.5, g.z * Math.hypot(a.x - b.x, a.y - b.y) / g.dist));
     bdV = { x: (a.x + b.x) / 2 - r.left - g.p.x * z, y: (a.y + b.y) / 2 - r.top - g.p.y * z, z }; return paintView();
   }
   const dx = e.clientX - g.sx, dy = e.clientY - g.sy;
@@ -2069,7 +2072,13 @@ function bdMove(e) {
   else if (g.kind === 'move') for (const t of g.things) {
     t.o.x = Math.round(t.x + dx / bdV.z); t.o.y = Math.round(t.y + dy / bdV.z);
     if (t.v) { t.v.style.left = t.o.x + 'px'; t.v.style.top = t.o.y + 'px'; }
-  } else if (g.kind === 'size') { g.f.w = Math.max(80, Math.round(g.w + dx / bdV.z)); g.f.h = Math.max(60, Math.round(g.h + dy / bdV.z)); sizeGroup(g.v, g.f); }
+  } else if (g.kind === 'size') {
+    // the side being pulled moves, the opposite one stays; the notes stay where they are
+    const { f, o, d } = g, wx = dx / bdV.z, wy = dy / bdV.z;
+    if (/[lr]/.test(d)) { f.w = Math.max(80, Math.round(o.w + (d.includes('l') ? -wx : wx))); if (d.includes('l')) f.x = o.x + o.w - f.w; }
+    if (/[tb]/.test(d)) { f.h = Math.max(60, Math.round(o.h + (d.includes('t') ? -wy : wy))); if (d.includes('t')) f.y = o.y + o.h - f.h; }
+    sizeGroup(g.v, f);
+  }
   else if (g.kind === 'lasso') {
     const p = toWorld(e.clientX, e.clientY);
     g.r = { x: Math.min(p.x, g.at.x), y: Math.min(p.y, g.at.y), w: Math.abs(p.x - g.at.x), h: Math.abs(p.y - g.at.y) }; sizeGroup(g.box, g.r);
